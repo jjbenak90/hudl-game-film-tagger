@@ -436,7 +436,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     onClick={() => onDeletePlay(play.eventId)}
                     className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-red-500/50 hover:bg-red-950/60 hover:text-red-200"
                   >
-                    Remove
+                    Delete
                   </button>
                 </li>
               );
