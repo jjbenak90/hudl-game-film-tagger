@@ -18,14 +18,16 @@ export interface LoggedPlay {
   playType: string;
   yardsGained: number;
   isExplosive: boolean;
+  customTags?: Record<string, string>;
 }
 
 interface Props {
   gameId: string;
   tendencies: FormationTendency[];
+  isLoadingTendencies?: boolean;
   recentPlays: LoggedPlay[];
   onTagPlay: (payload: Omit<LoggedPlay, "eventId">) => Promise<void>;
-  onDeletePlay: (eventId: string) => void;
+  onDeletePlay: (eventId: string) => Promise<void> | void;
 }
 
 function extractYouTubeId(input: string): string | null {
@@ -54,6 +56,7 @@ function extractYouTubeId(input: string): string | null {
 
 export const FilmTimelineTagger: React.FC<Props> = ({
   tendencies,
+  isLoadingTendencies = false,
   recentPlays,
   onTagPlay,
   onDeletePlay,
@@ -70,6 +73,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   const [playType, setPlayType] = useState("PASS");
   const [yardsGained, setYardsGained] = useState(0);
   const [announcement, setAnnouncement] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
@@ -125,19 +129,27 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const timestampMs = Math.max(0, Math.round(filmSeconds * 1000));
-    await onTagPlay({
-      timestampMs,
-      quarter,
-      down,
-      distance,
-      formation: formation.trim() || "Unknown",
-      playType,
-      yardsGained,
-      isExplosive: yardsGained >= 15,
-    });
-    setAnnouncement(
-      `Tagged Q${quarter} ${down}&${distance} ${formation} ${playType} at ${filmSeconds}s for ${yardsGained} yards.`
-    );
+    setIsSubmitting(true);
+    try {
+      await onTagPlay({
+        timestampMs,
+        quarter,
+        down,
+        distance,
+        formation: formation.trim() || "Unknown",
+        playType,
+        yardsGained,
+        isExplosive: yardsGained >= 15,
+      });
+      setAnnouncement(
+        `Tagged Q${quarter} ${down}&${distance} ${formation} ${playType} at ${filmSeconds}s for ${yardsGained} yards.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save play tag";
+      setAnnouncement(`Error saving play tag: ${msg}`);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -289,9 +301,13 @@ export const FilmTimelineTagger: React.FC<Props> = ({
         </div>
 
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <button type="submit" style={{ width: "100%", padding: "0.45rem", fontWeight: 600 }}>
-            Log Play Tag
-          </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{ width: "100%", padding: "0.45rem", fontWeight: 600 }}
+            >
+              {isSubmitting ? "Saving..." : "Log Play Tag"}
+            </button>
         </div>
       </form>
 
@@ -301,7 +317,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
 
       <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "1.5rem" }}>
         <caption style={{ textAlign: "left", fontWeight: 700, marginBottom: "0.5rem" }}>
-          Opponent Tendencies by Formation
+          Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
         </caption>
         <thead>
           <tr style={{ borderBottom: "2px solid #333", textAlign: "left" }}>
@@ -313,16 +329,24 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           </tr>
         </thead>
         <tbody>
-          {tendencies.map((row) => (
-            <tr key={`${row.formation}-${row.playType}`} style={{ borderBottom: "1px solid #ddd" }}>
-              <td>{row.formation}</td>
-              <td>{row.playType}</td>
-              <td>{row.playCount}</td>
-              <td>{row.avgYardsPerPlay.toFixed(2)}</td>
-              <td>{row.explosivePlays}</td>
-            </tr>
-          ))}
-        </tbody>
+              {tendencies.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ color: "#555" }}>
+                    No plays match the current down filter.
+                  </td>
+                </tr>
+              ) : (
+            tendencies.map((row) => (
+              <tr key={`${row.formation}-${row.playType}`} style={{ borderBottom: "1px solid #ddd" }}>
+                <td>{row.formation}</td>
+                <td>{row.playType}</td>
+                <td>{row.playCount}</td>
+                <td>{row.avgYardsPerPlay.toFixed(2)}</td>
+                <td>{row.explosivePlays}</td>
+              </tr>
+              ))
+          )}
+            </tbody>
       </table>
 
       {recentPlays.length > 0 && (
@@ -351,6 +375,16 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     </strong>{" "}
                     — {play.formation} | {play.playType} | {play.yardsGained} yds
                     {play.isExplosive ? " [Explosive]" : ""}
+                    {play.customTags && Object.keys(play.customTags).length > 0 && (
+                      <span style={{ color: "#555", fontSize: "0.85rem" }}>
+                        {" "}
+                        (
+                        {Object.entries(play.customTags)
+                          .map(([k, v]) => `${k}: ${v}`)
+                          .join(", ")}
+                        )
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"

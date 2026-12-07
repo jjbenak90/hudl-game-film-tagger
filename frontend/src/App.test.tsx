@@ -1,0 +1,194 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+import * as api from "./api/filmTaggerApi";
+import type { GameBreakdown } from "./api/filmTaggerApi";
+import type { FormationTendency } from "./components/FilmTimelineTagger";
+
+vi.mock("./api/filmTaggerApi", async (importOriginal) => {
+  const actual = await importOriginal<typeof api>();
+  return {
+    ...actual,
+    listGames: vi.fn(),
+    createGame: vi.fn(),
+    appendPlayEvent: vi.fn(),
+    deletePlayEvent: vi.fn(),
+    getTeamTendencies: vi.fn(),
+  };
+});
+
+const SEEDED_GAME: GameBreakdown = {
+  id: "67101f40a1b2c3d4e5f60001",
+  teamId: "LINCOLN-NORTH-VARSITY",
+  opponent: "Omaha Westside",
+  gameDate: "2026-10-16T19:00:00Z",
+  sport: "Football",
+  events: [
+    {
+      eventId: "seed-1",
+      timestampMs: 14000,
+      quarter: 1,
+      down: 1,
+      distance: 10,
+      formation: "I-Form Right",
+      playType: "RUN",
+      yardsGained: 6,
+      isExplosive: false,
+      customTags: { hashMark: "LEFT" },
+    },
+    {
+      eventId: "seed-2",
+      timestampMs: 49000,
+      quarter: 1,
+      down: 3,
+      distance: 6,
+      formation: "Trips Right",
+      playType: "PASS",
+      yardsGained: 22,
+      isExplosive: true,
+    },
+  ],
+};
+
+const ALL_TENDENCIES: FormationTendency[] = [
+  {
+    formation: "Trips Right",
+    playType: "PASS",
+    playCount: 1,
+    avgYardsPerPlay: 22,
+    explosivePlays: 1,
+  },
+  {
+    formation: "I-Form Right",
+    playType: "RUN",
+    playCount: 1,
+    avgYardsPerPlay: 6,
+    explosivePlays: 0,
+  },
+];
+
+describe("App (live API integration)", () => {
+  beforeEach(() => {
+    vi.mocked(api.listGames).mockResolvedValue([SEEDED_GAME]);
+    vi.mocked(api.getTeamTendencies).mockResolvedValue(ALL_TENDENCIES);
+  });
+
+  it("loads games and tendencies from the API and supports server-side down filtering", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText(/LINCOLN-NORTH-VARSITY vs\. Omaha Westside.*Live MongoDB API/);
+    expect(
+      await screen.findByRole("heading", { name: "Logged Play Timeline (2)" })
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "22.00" })).toBeInTheDocument();
+
+    vi.mocked(api.getTeamTendencies).mockResolvedValueOnce([ALL_TENDENCIES[0]]);
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Filter Tendencies:" }),
+      "3"
+    );
+
+    await waitFor(() => {
+      expect(api.getTeamTendencies).toHaveBeenCalledWith(
+        "LINCOLN-NORTH-VARSITY",
+        3,
+        expect.any(AbortSignal)
+      );
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("cell", { name: "6.00" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows an error alert when API is unreachable and recovers on Retry", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listGames)
+      .mockRejectedValueOnce(new Error("Connection refused"))
+      .mockResolvedValueOnce([SEEDED_GAME]);
+
+    render(<App />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Connection refused");
+
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+
+    await screen.findByText(/LINCOLN-NORTH-VARSITY vs\. Omaha Westside.*Live MongoDB API/);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("creates a new game via the inline form and selects it", async () => {
+    const user = userEvent.setup();
+    const newGame: GameBreakdown = {
+      id: "67101f40a1b2c3d4e5f60002",
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Lincoln East",
+      gameDate: "2026-10-23T19:00:00Z",
+      sport: "Football",
+      events: [],
+    };
+    vi.mocked(api.createGame).mockResolvedValueOnce(newGame);
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
+
+    await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+    await user.type(await screen.findByRole("textbox", { name: "Opponent" }), "Lincoln East");
+    await user.click(await screen.findByRole("button", { name: "Create Game" }));
+
+    await waitFor(() => {
+      expect(api.createGame).toHaveBeenCalledWith(
+        expect.objectContaining({
+          teamId: "LINCOLN-NORTH-VARSITY",
+          opponent: "Lincoln East",
+          sport: "Football",
+        })
+      );
+    });
+
+    await screen.findByText(/LINCOLN-NORTH-VARSITY vs\. Lincoln East.*Live MongoDB API/);
+    expect(await screen.findByRole("combobox", { name: "Game:" })).toHaveValue(newGame.id);
+  });
+
+  it("tags and deletes a play through the API and refreshes tendencies", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.appendPlayEvent).mockResolvedValueOnce({
+      eventId: "created-ev-1",
+      timestampMs: 90000,
+      quarter: 1,
+      down: 1,
+      distance: 10,
+      formation: "Trips Right",
+      playType: "PASS",
+      yardsGained: 18,
+      isExplosive: true,
+    });
+    vi.mocked(api.deletePlayEvent).mockResolvedValueOnce(undefined);
+
+    render(<App />);
+    await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
+
+    const timestampInput = await screen.findByRole("spinbutton", { name: "Timestamp (sec)" });
+    await user.clear(timestampInput);
+    await user.type(timestampInput, "90");
+
+    const yardsInput = await screen.findByRole("spinbutton", { name: "Yards Gained" });
+    await user.clear(yardsInput);
+    await user.type(yardsInput, "18");
+
+    await user.click(await screen.findByRole("button", { name: "Log Play Tag" }));
+
+    await screen.findByRole("heading", { name: "Logged Play Timeline (3)" });
+    expect(api.appendPlayEvent).toHaveBeenCalledWith(
+      SEEDED_GAME.id,
+      expect.objectContaining({ timestampMs: 90000, yardsGained: 18, isExplosive: true })
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Delete play at 90 seconds" }));
+
+    await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
+    expect(api.deletePlayEvent).toHaveBeenCalledWith(SEEDED_GAME.id, "created-ev-1");
+  });
+});

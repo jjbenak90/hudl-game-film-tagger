@@ -1,0 +1,221 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import {
+  FilmTimelineTagger,
+  type FormationTendency,
+  type LoggedPlay,
+} from "./FilmTimelineTagger";
+
+const SAMPLE_TENDENCIES: FormationTendency[] = [
+  {
+    formation: "Trips Right",
+    playType: "PASS",
+    playCount: 2,
+    avgYardsPerPlay: 19,
+    explosivePlays: 2,
+  },
+];
+
+const SAMPLE_PLAYS: LoggedPlay[] = [
+  {
+    eventId: "seed-1",
+    timestampMs: 49000,
+    quarter: 1,
+    down: 2,
+    distance: 4,
+    formation: "Trips Right",
+    playType: "PASS",
+    yardsGained: 22,
+    isExplosive: true,
+    customTags: { hashMark: "RIGHT", coverageShell: "Cover 3" },
+  },
+];
+
+describe("FilmTimelineTagger", () => {
+  it("switches play type via R/P/A outside inputs and Alt+Shift+R/P/A inside inputs without hijacking typing or Ctrl shortcuts", async () => {
+    const user = userEvent.setup();
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={SAMPLE_PLAYS}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    const select = await screen.findByRole("combobox", { name: /Play Type/i });
+    const status = await screen.findByRole("status");
+
+    // Plain shortcuts outside text inputs
+    await user.click(await screen.findByRole("heading", { name: "Game Film Play Breakdown" }));
+    await user.keyboard("r");
+    expect(select).toHaveValue("RUN");
+    expect(status).toHaveTextContent("Play type set to Run");
+
+    await user.keyboard("a");
+    expect(select).toHaveValue("PLAY_ACTION");
+    expect(status).toHaveTextContent("Play type set to Play Action");
+
+    await user.keyboard("p");
+    expect(select).toHaveValue("PASS");
+    expect(status).toHaveTextContent("Play type set to Pass");
+
+    // Browser shortcuts with Ctrl/Meta must be ignored
+    await user.keyboard("{Control>}r{/Control}");
+    expect(select).toHaveValue("PASS");
+
+    // Typing inside Formation input must NOT trigger plain hotkeys
+    const formationInput = await screen.findByRole("textbox", { name: "Formation" });
+    await user.clear(formationInput);
+    await user.type(formationInput, "Pro Right");
+    expect(formationInput).toHaveValue("Pro Right");
+    expect(select).toHaveValue("PASS");
+
+    // Alt+Shift+R works even while focused inside Formation input
+    await user.keyboard("{Alt>}{Shift>}r{/Shift}{/Alt}");
+    expect(select).toHaveValue("RUN");
+    expect(status).toHaveTextContent("Play type set to Run");
+  });
+
+  it("parses YouTube URL formats and announces validation error for invalid URLs", async () => {
+    const user = userEvent.setup();
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={[]}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+    const loadButton = await screen.findByRole("button", { name: "Load Film" });
+
+    await user.clear(urlInput);
+    await user.type(urlInput, "https://youtu.be/dQw4w9WgXcQ");
+    await user.click(loadButton);
+
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0"
+    );
+
+    await user.clear(urlInput);
+    await user.type(urlInput, "not-a-valid-url");
+    await user.click(loadButton);
+
+    expect(screen.queryByTitle("YouTube game film player")).not.toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Enter a valid YouTube URL or 11-character video ID."
+    );
+  });
+
+  it("submits play tag with computed timestampMs and explosive flag, disables button while saving, and handles errors", async () => {
+    const user = userEvent.setup();
+    let resolveSave!: () => void;
+    const onTagPlay = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSave = resolve;
+          })
+      )
+      .mockRejectedValueOnce(new Error("Network error"));
+
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={SAMPLE_PLAYS}
+        onTagPlay={onTagPlay}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    const timestampInput = await screen.findByRole("spinbutton", { name: "Timestamp (sec)" });
+    await user.clear(timestampInput);
+    await user.type(timestampInput, "75");
+
+    const yardsInput = await screen.findByRole("spinbutton", { name: "Yards Gained" });
+    await user.clear(yardsInput);
+    await user.type(yardsInput, "15");
+
+    await user.click(await screen.findByRole("button", { name: "Log Play Tag" }));
+
+    expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
+    resolveSave();
+
+    expect(await screen.findByRole("button", { name: "Log Play Tag" })).toBeEnabled();
+
+    expect(onTagPlay).toHaveBeenCalledWith({
+      timestampMs: 75000,
+      quarter: 1,
+      down: 1,
+      distance: 10,
+      formation: "Trips Right",
+      playType: "PASS",
+      yardsGained: 15,
+      isExplosive: true,
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Tagged Q1 1&10 Trips Right PASS at 75s for 15 yards."
+    );
+
+    // Second submission fails and surfaces error in status region
+    await user.click(await screen.findByRole("button", { name: "Log Play Tag" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Error saving play tag: Network error"
+    );
+  });
+
+  it("renders customTags, jumps video timestamp, triggers delete, and displays empty/loading tendency states", async () => {
+    const user = userEvent.setup();
+    const onDeletePlay = vi.fn();
+
+    const { rerender } = render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={[]}
+        isLoadingTendencies={true}
+        recentPlays={SAMPLE_PLAYS}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={onDeletePlay}
+      />
+    );
+
+    expect(
+      await screen.findByRole("table", { name: "Opponent Tendencies by Formation (updating...)" })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("cell", { name: "No plays match the current down filter." })
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("listitem")).toHaveTextContent(
+      /hashMark: RIGHT, coverageShell: Cover 3/
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Jump to 49s" }));
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=49&autoplay=1"
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Delete play at 49 seconds" }));
+    expect(onDeletePlay).toHaveBeenCalledWith("seed-1");
+
+    rerender(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        isLoadingTendencies={false}
+        recentPlays={SAMPLE_PLAYS}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={onDeletePlay}
+      />
+    );
+    expect(await screen.findByRole("cell", { name: "19.00" })).toBeInTheDocument();
+  });
+});

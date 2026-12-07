@@ -1,0 +1,160 @@
+using System.Net;
+using System.Net.Http.Json;
+using HudlFilmTagger.Api.Domain;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using MongoDB.Driver;
+using Testcontainers.MongoDb;
+
+namespace HudlFilmTagger.IntegrationTests;
+
+public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
+{
+    private const string TestDatabaseName = "film_tagger_api_test";
+    private const string TestCollectionName = "games";
+
+    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7.0").Build();
+    private WebApplicationFactory<Program> _factory = null!;
+    private HttpClient _client = null!;
+
+    public async Task InitializeAsync()
+    {
+        await _mongo.StartAsync();
+
+        var connectionString = _mongo.GetConnectionString();
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("MongoDb:ConnectionString", connectionString);
+            builder.UseSetting("MongoDb:DatabaseName", TestDatabaseName);
+            builder.UseSetting("MongoDb:CollectionName", TestCollectionName);
+        });
+
+        _client = _factory.CreateClient();
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client.Dispose();
+        await _factory.DisposeAsync();
+        await _mongo.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task HealthEndpoint_ReturnsHealthy()
+    {
+        var response = await _client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<HealthResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal("healthy", payload.Status);
+    }
+
+    [Fact]
+    public async Task GamesAndEventsLifecycle_WorksEndToEndOverHttp()
+    {
+        var createRequest = new GameBreakdown
+        {
+            TeamId = "HTTP-TEST-TEAM",
+            Opponent = "Omaha North",
+            GameDate = new DateTime(2026, 11, 6, 19, 0, 0, DateTimeKind.Utc),
+            Sport = "Football"
+        };
+
+        var createResponse = await _client.PostAsJsonAsync("/api/games", createRequest);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+
+        var createdGame = await createResponse.Content.ReadFromJsonAsync<GameBreakdown>();
+        Assert.NotNull(createdGame);
+        Assert.False(string.IsNullOrWhiteSpace(createdGame.Id));
+        Assert.Equal($"/api/games/{createdGame.Id}", createResponse.Headers.Location?.OriginalString);
+
+        // Verify the API persisted directly to the ephemeral Testcontainer (not localhost)
+        var testCollection = new MongoClient(_mongo.GetConnectionString())
+            .GetDatabase(TestDatabaseName)
+            .GetCollection<GameBreakdown>(TestCollectionName);
+        Assert.Equal(1, await testCollection.CountDocumentsAsync(g => g.Id == createdGame.Id));
+
+        var listResponse = await _client.GetFromJsonAsync<List<GameBreakdown>>("/api/games?teamId=HTTP-TEST-TEAM");
+        Assert.NotNull(listResponse);
+        Assert.Single(listResponse);
+
+        var getResponse = await _client.GetAsync($"/api/games/{createdGame.Id}");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var invalidGetResponse = await _client.GetAsync("/api/games/not-an-object-id");
+        Assert.Equal(HttpStatusCode.NotFound, invalidGetResponse.StatusCode);
+
+        // Append an event with blank EventId and IsExplosive=false but YardsGained=20 (>= 15)
+        var newPlay = new PlayEvent
+        {
+            EventId = "",
+            TimestampMs = 62_000,
+            Quarter = 2,
+            Down = 3,
+            Distance = 6,
+            Formation = "Trips Right",
+            PlayType = "PASS",
+            YardsGained = 20,
+            IsExplosive = false,
+            CustomTags = new Dictionary<string, string>
+            {
+                ["hashMark"] = "LEFT",
+                ["coverageShell"] = "Cover 3"
+            }
+        };
+
+        var appendResponse = await _client.PostAsJsonAsync($"/api/games/{createdGame.Id}/events", newPlay);
+        Assert.Equal(HttpStatusCode.Created, appendResponse.StatusCode);
+
+        var createdPlay = await appendResponse.Content.ReadFromJsonAsync<PlayEvent>();
+        Assert.NotNull(createdPlay);
+        Assert.False(string.IsNullOrWhiteSpace(createdPlay.EventId));
+        Assert.True(createdPlay.IsExplosive);
+        Assert.Equal("Cover 3", createdPlay.CustomTags["coverageShell"]);
+
+        var invalidAppendResponse = await _client.PostAsJsonAsync("/api/games/not-an-object-id/events", newPlay);
+        Assert.Equal(HttpStatusCode.NotFound, invalidAppendResponse.StatusCode);
+
+        var thirdDownTendencies = await _client.GetFromJsonAsync<List<FormationTendencyDto>>(
+            "/api/teams/HTTP-TEST-TEAM/tendencies?down=3");
+        Assert.NotNull(thirdDownTendencies);
+        var tendency = Assert.Single(thirdDownTendencies);
+        Assert.Equal("Trips Right", tendency.Formation);
+        Assert.Equal("PASS", tendency.PlayType);
+        Assert.Equal(1, tendency.PlayCount);
+        Assert.Equal(20.0, tendency.AvgYardsPerPlay);
+        Assert.Equal(1, tendency.ExplosivePlays);
+
+        var fourthDownTendencies = await _client.GetFromJsonAsync<List<FormationTendencyDto>>(
+            "/api/teams/HTTP-TEST-TEAM/tendencies?down=4");
+        Assert.NotNull(fourthDownTendencies);
+        Assert.Empty(fourthDownTendencies);
+
+        var deleteResponse = await _client.DeleteAsync($"/api/games/{createdGame.Id}/events/{createdPlay.EventId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        var secondDeleteResponse = await _client.DeleteAsync($"/api/games/{createdGame.Id}/events/{createdPlay.EventId}");
+        Assert.Equal(HttpStatusCode.NotFound, secondDeleteResponse.StatusCode);
+
+        var reloadedGame = await _client.GetFromJsonAsync<GameBreakdown>($"/api/games/{createdGame.Id}");
+        Assert.NotNull(reloadedGame);
+        Assert.Empty(reloadedGame.Events);
+    }
+
+    [Fact]
+    public async Task CorsPolicy_AllowsFrontendLocalhostOrigin()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/games");
+        request.Headers.Add("Origin", "http://localhost:5173");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.TryGetValues("Access-Control-Allow-Origin", out var values));
+        Assert.Contains("http://localhost:5173", values);
+    }
+
+    private sealed record HealthResponse(string Status);
+}

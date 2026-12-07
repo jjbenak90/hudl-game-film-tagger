@@ -1,0 +1,159 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  API_BASE_URL,
+  appendPlayEvent,
+  createGame,
+  deletePlayEvent,
+  getTeamTendencies,
+  listGames,
+} from "./filmTaggerApi";
+
+function mockJsonResponse(body: unknown, init?: ResponseInit): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+}
+
+describe("filmTaggerApi", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("listGames requests all games or filters by encoded teamId", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(mockJsonResponse([]))
+      .mockResolvedValueOnce(mockJsonResponse([]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const controller = new AbortController();
+    await listGames(undefined, controller.signal);
+    await listGames("TEAM A/1");
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${API_BASE_URL}/api/games`,
+      expect.objectContaining({ signal: controller.signal })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${API_BASE_URL}/api/games?teamId=TEAM%20A%2F1`,
+      expect.any(Object)
+    );
+  });
+
+  it("createGame posts payload with default Football sport", async () => {
+    const created = {
+      id: "67101f40a1b2c3d4e5f60002",
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Lincoln East",
+      gameDate: "2026-10-23T19:00:00Z",
+      sport: "Football",
+      events: [],
+    };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      mockJsonResponse(created, { status: 201 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await createGame({
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Lincoln East",
+      gameDate: "2026-10-23T19:00:00Z",
+    });
+
+    expect(result).toEqual(created);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${API_BASE_URL}/api/games`);
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(String(options?.body))).toEqual({
+      sport: "Football",
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Lincoln East",
+      gameDate: "2026-10-23T19:00:00Z",
+    });
+  });
+
+  it("appendPlayEvent posts to the game events endpoint", async () => {
+    const play = {
+      timestampMs: 45000,
+      quarter: 2,
+      down: 3,
+      distance: 7,
+      formation: "Trips Right",
+      playType: "PASS",
+      yardsGained: 18,
+      isExplosive: true,
+    };
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      mockJsonResponse({ ...play, eventId: "ev-123" }, { status: 201 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await appendPlayEvent("game/1", play);
+
+    expect(result.eventId).toBe("ev-123");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/games/game%2F1/events`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify(play),
+      })
+    );
+  });
+
+  it("deletePlayEvent accepts 204 and 404 and throws on server error", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response("db down", { status: 500, statusText: "Internal Server Error" })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(deletePlayEvent("g1", "e1")).resolves.toBeUndefined();
+    await expect(deletePlayEvent("g1", "e1")).resolves.toBeUndefined();
+    await expect(deletePlayEvent("g1", "e1")).rejects.toThrow(
+      "API 500 Internal Server Error: db down"
+    );
+  });
+
+  it("getTeamTendencies encodes teamId and appends optional down query", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(mockJsonResponse([]))
+      .mockResolvedValueOnce(mockJsonResponse([]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getTeamTendencies("LINCOLN NORTH");
+    await getTeamTendencies("LINCOLN NORTH", 3);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${API_BASE_URL}/api/teams/LINCOLN%20NORTH/tendencies`,
+      expect.any(Object)
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${API_BASE_URL}/api/teams/LINCOLN%20NORTH/tendencies?down=3`,
+      expect.any(Object)
+    );
+  });
+
+  it("throws a descriptive error when a JSON request returns non-OK", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response("Service Unavailable", {
+        status: 503,
+        statusText: "Service Unavailable",
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listGames()).rejects.toThrow(
+      "API 503 Service Unavailable: Service Unavailable"
+    );
+  });
+});

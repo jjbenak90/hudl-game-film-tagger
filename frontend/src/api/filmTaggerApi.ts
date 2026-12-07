@@ -1,0 +1,93 @@
+import type { FormationTendency, LoggedPlay } from "../components/FilmTimelineTagger";
+
+export interface GameBreakdown {
+  id: string;
+  teamId: string;
+  opponent: string;
+  gameDate: string;
+  sport: string;
+  events: LoggedPlay[];
+}
+
+export interface CreateGameRequest {
+  teamId: string;
+  opponent: string;
+  gameDate: string;
+  sport?: string;
+}
+
+export type CreatePlayEventRequest = Omit<LoggedPlay, "eventId">;
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
+).replace(/\/+$/, "");
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...init?.headers,
+    },
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `API ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`
+    );
+  }
+
+  return (await response.json()) as T;
+}
+
+export function listGames(teamId?: string, signal?: AbortSignal): Promise<GameBreakdown[]> {
+  const query = teamId ? `?teamId=${encodeURIComponent(teamId)}` : "";
+  return requestJson<GameBreakdown[]>(`/api/games${query}`, { signal });
+}
+
+export function createGame(payload: CreateGameRequest): Promise<GameBreakdown> {
+  return requestJson<GameBreakdown>("/api/games", {
+    method: "POST",
+    body: JSON.stringify({
+      sport: "Football",
+      ...payload,
+    }),
+  });
+}
+
+export function appendPlayEvent(
+  gameId: string,
+  payload: CreatePlayEventRequest
+): Promise<LoggedPlay> {
+  return requestJson<LoggedPlay>(`/api/games/${encodeURIComponent(gameId)}/events`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deletePlayEvent(gameId: string, eventId: string): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/games/${encodeURIComponent(gameId)}/events/${encodeURIComponent(eventId)}`,
+    { method: "DELETE" }
+  );
+
+  if (!response.ok && response.status !== 404) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `API ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`
+    );
+  }
+}
+
+export function getTeamTendencies(
+  teamId: string,
+  down?: number,
+  signal?: AbortSignal
+): Promise<FormationTendency[]> {
+  const query = down !== undefined ? `?down=${encodeURIComponent(String(down))}` : "";
+  return requestJson<FormationTendency[]>(
+    `/api/teams/${encodeURIComponent(teamId)}/tendencies${query}`,
+    { signal }
+  );
+}

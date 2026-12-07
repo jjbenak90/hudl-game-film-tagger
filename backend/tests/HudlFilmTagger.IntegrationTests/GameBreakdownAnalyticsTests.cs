@@ -1,8 +1,8 @@
 using HudlFilmTagger.Api.Domain;
 using HudlFilmTagger.Api.Infrastructure;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using Testcontainers.MongoDb;
-using Xunit;
 
 namespace HudlFilmTagger.IntegrationTests;
 
@@ -25,6 +25,15 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
     }
 
     public Task DisposeAsync() => _mongo.DisposeAsync().AsTask();
+
+    [Fact]
+    public async Task MongoIndexInitializer_CreatesCompoundTeamDatePlayTypeIndex()
+    {
+        using var cursor = await _collection.Indexes.ListAsync();
+        var indexes = await cursor.ToListAsync();
+
+        Assert.Contains(indexes, idx => idx["name"].AsString == "ix_team_date_playtype");
+    }
 
     [Fact]
     public async Task AggregatesFormationTendenciesByDownAccurately()
@@ -61,5 +70,134 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         Assert.Equal(2, top.PlayCount);
         Assert.Equal(12.0, top.AvgYardsPerPlay);
         Assert.Equal(1, top.ExplosivePlays);
+    }
+
+    [Fact]
+    public async Task GetFormationTendencies_WithoutDownFilter_GroupsAndSortsByPlayCountDescending()
+    {
+        var teamId = "TEAM-TENDENCIES-ALL";
+        var game = new GameBreakdown
+        {
+            TeamId = teamId,
+            Opponent = "Lincoln East",
+            GameDate = new DateTime(2026, 10, 23, 19, 0, 0, DateTimeKind.Utc),
+            Events =
+            [
+                new PlayEvent { Quarter = 1, Down = 1, Distance = 10, Formation = "I-Form", PlayType = "RUN", YardsGained = 4, IsExplosive = false },
+                new PlayEvent { Quarter = 1, Down = 2, Distance = 6, Formation = "Trips Right", PlayType = "PASS", YardsGained = 20, IsExplosive = true },
+                new PlayEvent { Quarter = 2, Down = 1, Distance = 10, Formation = "Trips Right", PlayType = "PASS", YardsGained = 10, IsExplosive = false },
+                new PlayEvent { Quarter = 3, Down = 3, Distance = 8, Formation = "Trips Right", PlayType = "PASS", YardsGained = 17, IsExplosive = true }
+            ]
+        };
+        await _repo.CreateGameAsync(game);
+
+        var tendencies = await _repo.GetFormationTendenciesAsync(teamId);
+
+        Assert.Equal(2, tendencies.Count);
+        Assert.Equal("Trips Right", tendencies[0].Formation);
+        Assert.Equal("PASS", tendencies[0].PlayType);
+        Assert.Equal(3, tendencies[0].PlayCount);
+        Assert.Equal(15.67, tendencies[0].AvgYardsPerPlay);
+        Assert.Equal(2, tendencies[0].ExplosivePlays);
+
+        Assert.Equal("I-Form", tendencies[1].Formation);
+        Assert.Equal("RUN", tendencies[1].PlayCount == 1 ? tendencies[1].PlayType : string.Empty);
+        Assert.Equal(4.0, tendencies[1].AvgYardsPerPlay);
+        Assert.Equal(0, tendencies[1].ExplosivePlays);
+
+        var fourthDown = await _repo.GetFormationTendenciesAsync(teamId, downFilter: 4);
+        Assert.Empty(fourthDown);
+    }
+
+    [Fact]
+    public async Task GetGamesAndGetById_FiltersByTeam_OrdersByDateDescending_AndHandlesInvalidIds()
+    {
+        var teamId = "TEAM-QUERY-TEST";
+        var older = new GameBreakdown
+        {
+            TeamId = teamId,
+            Opponent = "Millard South",
+            GameDate = new DateTime(2026, 9, 11, 19, 0, 0, DateTimeKind.Utc)
+        };
+        var newer = new GameBreakdown
+        {
+            TeamId = teamId,
+            Opponent = "Bellevue West",
+            GameDate = new DateTime(2026, 10, 2, 19, 0, 0, DateTimeKind.Utc)
+        };
+        var otherTeam = new GameBreakdown
+        {
+            TeamId = "OTHER-TEAM",
+            Opponent = "Kearney",
+            GameDate = new DateTime(2026, 10, 9, 19, 0, 0, DateTimeKind.Utc)
+        };
+
+        await _repo.CreateGameAsync(older);
+        await _repo.CreateGameAsync(newer);
+        await _repo.CreateGameAsync(otherTeam);
+
+        var filtered = await _repo.GetGamesAsync(teamId);
+        Assert.Equal(2, filtered.Count);
+        Assert.Equal("Bellevue West", filtered[0].Opponent);
+        Assert.Equal("Millard South", filtered[1].Opponent);
+
+        var fetched = await _repo.GetGameByIdAsync(newer.Id!);
+        Assert.NotNull(fetched);
+        Assert.Equal("Bellevue West", fetched.Opponent);
+
+        Assert.Null(await _repo.GetGameByIdAsync("not-a-valid-object-id"));
+        Assert.Null(await _repo.GetGameByIdAsync(ObjectId.GenerateNewId().ToString()));
+    }
+
+    [Fact]
+    public async Task AppendAndDeletePlayEvent_UpdatesEmbeddedEvents_AndRejectsInvalidIds()
+    {
+        var game = new GameBreakdown
+        {
+            TeamId = "TEAM-EVENTS-TEST",
+            Opponent = "Grand Island",
+            GameDate = new DateTime(2026, 10, 30, 19, 0, 0, DateTimeKind.Utc)
+        };
+        await _repo.CreateGameAsync(game);
+
+        var first = new PlayEvent
+        {
+            EventId = "ev-1",
+            TimestampMs = 10_000,
+            Quarter = 1,
+            Down = 1,
+            Distance = 10,
+            Formation = "Spread",
+            PlayType = "RUN",
+            YardsGained = 5
+        };
+        var second = new PlayEvent
+        {
+            EventId = "ev-2",
+            TimestampMs = 25_000,
+            Quarter = 1,
+            Down = 2,
+            Distance = 5,
+            Formation = "Spread",
+            PlayType = "PASS",
+            YardsGained = 19,
+            IsExplosive = true,
+            CustomTags = new Dictionary<string, string> { ["hashMark"] = "RIGHT" }
+        };
+
+        Assert.True(await _repo.AppendPlayEventAsync(game.Id!, first));
+        Assert.True(await _repo.AppendPlayEventAsync(game.Id!, second));
+        Assert.False(await _repo.AppendPlayEventAsync("invalid-id", first));
+        Assert.False(await _repo.AppendPlayEventAsync(ObjectId.GenerateNewId().ToString(), first));
+
+        Assert.True(await _repo.DeletePlayEventAsync(game.Id!, "ev-1"));
+        Assert.False(await _repo.DeletePlayEventAsync(game.Id!, "ev-1"));
+        Assert.False(await _repo.DeletePlayEventAsync("invalid-id", "ev-2"));
+
+        var reloaded = await _repo.GetGameByIdAsync(game.Id!);
+        Assert.NotNull(reloaded);
+        var remaining = Assert.Single(reloaded.Events);
+        Assert.Equal("ev-2", remaining.EventId);
+        Assert.Equal("RIGHT", remaining.CustomTags["hashMark"]);
     }
 }
