@@ -21,6 +21,9 @@ public sealed class GameBreakdown
     [BsonElement("sport")]
     public string Sport { get; set; } = "Football";
 
+    [BsonElement("filmUrl")]
+    public string? FilmUrl { get; set; }
+
     [BsonElement("events")]
     public List<PlayEvent> Events { get; set; } = [];
 }
@@ -66,3 +69,5 @@ public sealed record FormationTendencyDto(
     double AvgYardsPerPlay,
     int ExplosivePlays
 );
+
+public sealed record UpdateFilmUrlRequest(string? FilmUrl);

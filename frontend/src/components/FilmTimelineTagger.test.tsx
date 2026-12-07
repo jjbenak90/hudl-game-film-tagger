@@ -392,4 +392,62 @@ describe("FilmTimelineTagger", () => {
           "focus-visible:outline-orange-400"
         );
       });
+
+    it("loads initialFilmUrl, saves updated film URLs via onSaveFilmUrl, and surfaces save errors", async () => {
+      const user = userEvent.setup();
+      let resolveSave!: () => void;
+      const onSaveFilmUrl = vi
+        .fn<(filmUrl: string) => Promise<void>>()
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              resolveSave = resolve;
+            })
+        )
+        .mockRejectedValueOnce(new Error("API 500"));
+
+      render(
+        <FilmTimelineTagger
+          gameId="g1"
+          initialFilmUrl=""
+          tendencies={SAMPLE_TENDENCIES}
+          recentPlays={[]}
+          onTagPlay={vi.fn().mockResolvedValue(undefined)}
+          onDeletePlay={vi.fn()}
+          onSaveFilmUrl={onSaveFilmUrl}
+        />
+      );
+
+      // Empty initialFilmUrl mounts with no iframe until a film is loaded
+      expect(screen.queryByTitle("YouTube game film player")).not.toBeInTheDocument();
+
+      const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+      expect(urlInput).toHaveValue("");
+
+      await user.type(urlInput, "https://youtu.be/XQidK23zSPU");
+      await user.click(await screen.findByRole("button", { name: "Load Film" }));
+
+      expect(await screen.findByRole("button", { name: "Saving Film..." })).toBeDisabled();
+      resolveSave();
+
+      expect(await screen.findByRole("button", { name: "Load Film" })).toBeEnabled();
+      expect(onSaveFilmUrl).toHaveBeenCalledWith("https://youtu.be/XQidK23zSPU");
+      expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+        "src",
+        "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      );
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Loaded and saved YouTube game film (XQidK23zSPU)."
+      );
+
+      // Failed persistence shows accessible inline error while keeping video loaded locally
+      await user.clear(urlInput);
+      await user.type(urlInput, "vEbSw8pRlNA");
+      await user.click(await screen.findByRole("button", { name: "Load Film" }));
+
+      expect(urlInput).toHaveAttribute("aria-invalid", "true");
+      expect(urlInput).toHaveAccessibleDescription(
+        "Loaded film locally, but could not save to game: API 500"
+      );
+    });
   });

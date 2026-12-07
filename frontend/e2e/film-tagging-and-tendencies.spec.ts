@@ -125,11 +125,21 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     );
 
     // Typing clears inline error state
-    await urlInput.fill("https://www.youtube.com/watch?v=Ns6cdTzH2Rg");
+    await urlInput.fill("https://www.youtube.com/watch?v=XQidK23zSPU");
     await expect(urlInput).toHaveAttribute("aria-invalid", "false");
     await expect(page.locator("#yt-url-error")).not.toBeVisible();
 
     await loadBtn.click();
-    await expect(iframe).toBeVisible();
+    await expect(iframe).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
+
+    // Reloading the page retains the saved YouTube film URL for this game
+    await page.reload();
+    await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
   });
 });

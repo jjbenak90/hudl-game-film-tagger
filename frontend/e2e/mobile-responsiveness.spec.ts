@@ -7,6 +7,7 @@ const SEEDED_GAMES = [
     opponent: "Omaha Westside",
     gameDate: "2026-10-16T19:00:00Z",
     sport: "Football",
+    filmUrl: "https://www.youtube.com/watch?v=Ns6cdTzH2Rg",
     events: [
       {
         eventId: "seed-1",

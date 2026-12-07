@@ -6,6 +6,7 @@ export interface GameBreakdown {
   opponent: string;
   gameDate: string;
   sport: string;
+  filmUrl?: string | null;
   events: LoggedPlay[];
 }
 
@@ -14,6 +15,12 @@ export interface CreateGameRequest {
   opponent: string;
   gameDate: string;
   sport?: string;
+  filmUrl?: string | null;
+}
+
+export interface UpdateFilmUrlResponse {
+  gameId: string;
+  filmUrl: string | null;
 }
 
 export type CreatePlayEventRequest = Omit<LoggedPlay, "eventId">;
@@ -53,6 +60,16 @@ export function createGame(payload: CreateGameRequest): Promise<GameBreakdown> {
       sport: "Football",
       ...payload,
     }),
+  });
+}
+
+export function updateGameFilmUrl(
+  gameId: string,
+  filmUrl: string | null
+): Promise<UpdateFilmUrlResponse> {
+  return requestJson<UpdateFilmUrlResponse>(`/api/games/${encodeURIComponent(gameId)}/film`, {
+    method: "PATCH",
+    body: JSON.stringify({ filmUrl }),
   });
 }
 

@@ -12,6 +12,7 @@ vi.mock("./api/filmTaggerApi", async (importOriginal) => {
     ...actual,
     listGames: vi.fn(),
     createGame: vi.fn(),
+    updateGameFilmUrl: vi.fn(),
     appendPlayEvent: vi.fn(),
     deletePlayEvent: vi.fn(),
     getTeamTendencies: vi.fn(),
@@ -24,6 +25,7 @@ const SEEDED_GAME: GameBreakdown = {
   opponent: "Omaha Westside",
   gameDate: "2026-10-16T19:00:00Z",
   sport: "Football",
+  filmUrl: "https://www.youtube.com/watch?v=Ns6cdTzH2Rg",
   events: [
     {
       eventId: "seed-1",
@@ -319,9 +321,12 @@ describe("App (live API integration)", () => {
         const teamInput = await screen.findByRole("textbox", { name: "Team ID" });
         const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
         const gameDateInput = await screen.findByLabelText("Game Date");
+        const filmUrlInput = await screen.findByRole("textbox", {
+          name: "YouTube Film URL (optional)",
+        });
         const createBtn = await screen.findByRole("button", { name: "Create Game" });
 
-        for (const input of [teamInput, opponentInput, gameDateInput]) {
+        for (const input of [teamInput, opponentInput, gameDateInput, filmUrlInput]) {
           expect(input).toHaveClass(
             "placeholder:text-slate-400",
             "border-slate-500",
@@ -337,5 +342,98 @@ describe("App (live API integration)", () => {
           "focus-visible:outline-orange-400"
         );
         expect(createBtn).not.toHaveClass("text-white");
+      });
+
+      it("persists per-game filmUrl when loading film, switching games, or creating a new game", async () => {
+        const user = userEvent.setup();
+        const secondGame: GameBreakdown = {
+          id: "67101f40a1b2c3d4e5f60002",
+          teamId: "LINCOLN-NORTH-VARSITY",
+          opponent: "Lincoln East",
+          gameDate: "2026-10-23T19:00:00Z",
+          sport: "Football",
+          filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+          events: [],
+        };
+        vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, secondGame]);
+        vi.mocked(api.updateGameFilmUrl).mockResolvedValueOnce({
+          gameId: SEEDED_GAME.id,
+          filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+        });
+
+        render(<App />);
+
+        // Game 1 starts with its saved filmUrl
+        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+          "src",
+          "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0"
+        );
+
+        // Update Game 1's filmUrl via Load Film
+        const filmInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+        await user.clear(filmInput);
+        await user.type(filmInput, "vEbSw8pRlNA");
+        await user.click(await screen.findByRole("button", { name: "Load Film" }));
+
+        await waitFor(() => {
+          expect(api.updateGameFilmUrl).toHaveBeenCalledWith(SEEDED_GAME.id, "vEbSw8pRlNA");
+        });
+
+        // Switch to Game 2 -> loads Game 2's unique filmUrl
+        const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+        await user.selectOptions(gameSelect, secondGame.id);
+        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+          "src",
+          "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+        );
+
+        // Switch back to Game 1 -> shows updated saved filmUrl
+        await user.selectOptions(gameSelect, SEEDED_GAME.id);
+        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+          "src",
+          "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+        );
+
+        // Create a game with an invalid film URL -> inline error; then reuse Game 2's URL -> succeeds
+        await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+        await user.type(await screen.findByRole("textbox", { name: "Opponent" }), "Millard West");
+        const newFilmInput = await screen.findByRole("textbox", {
+          name: "YouTube Film URL (optional)",
+        });
+        await user.type(newFilmInput, "not-a-valid-url");
+        await user.click(await screen.findByRole("button", { name: "Create Game" }));
+
+        expect(newFilmInput).toHaveAttribute("aria-invalid", "true");
+        expect(newFilmInput).toHaveAccessibleDescription(
+          "Enter a valid YouTube URL or 11-character video ID."
+        );
+        expect(api.createGame).not.toHaveBeenCalled();
+
+        vi.mocked(api.createGame).mockResolvedValueOnce({
+          id: "67101f40a1b2c3d4e5f60009",
+          teamId: "LINCOLN-NORTH-VARSITY",
+          opponent: "Millard West",
+          gameDate: "2026-10-30T19:00:00Z",
+          sport: "Football",
+          filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+          events: [],
+        });
+
+        await user.clear(newFilmInput);
+        await user.type(newFilmInput, "https://www.youtube.com/watch?v=XQidK23zSPU");
+        await user.click(await screen.findByRole("button", { name: "Create Game" }));
+
+        await waitFor(() => {
+          expect(api.createGame).toHaveBeenCalledWith(
+            expect.objectContaining({
+              opponent: "Millard West",
+              filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+            })
+          );
+        });
+        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+          "src",
+          "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+        );
       });
     });

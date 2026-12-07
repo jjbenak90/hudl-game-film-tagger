@@ -156,5 +156,86 @@ public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
         Assert.Contains("http://localhost:5173", values);
     }
 
+    [Fact]
+    public async Task FilmUrl_CanBeCreatedUpdatedSharedAcrossGamesAndValidated()
+    {
+        var firstCreate = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "FILM-TEAM-A",
+            Opponent = "Opponent One",
+            GameDate = new DateTime(2026, 10, 10, 19, 0, 0, DateTimeKind.Utc),
+            FilmUrl = "https://youtu.be/dQw4w9WgXcQ"
+        });
+        Assert.Equal(HttpStatusCode.Created, firstCreate.StatusCode);
+        var firstGame = await firstCreate.Content.ReadFromJsonAsync<GameBreakdown>();
+        Assert.NotNull(firstGame);
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", firstGame.FilmUrl);
+
+        // Multiple games may freely reuse the exact same filmUrl
+        var secondCreate = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "FILM-TEAM-B",
+            Opponent = "Opponent Two",
+            GameDate = new DateTime(2026, 10, 17, 19, 0, 0, DateTimeKind.Utc),
+            FilmUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        });
+        Assert.Equal(HttpStatusCode.Created, secondCreate.StatusCode);
+        var secondGame = await secondCreate.Content.ReadFromJsonAsync<GameBreakdown>();
+        Assert.NotNull(secondGame);
+        Assert.Equal(firstGame.FilmUrl, secondGame.FilmUrl);
+
+        // Invalid filmUrl rejected on create
+        var invalidCreate = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "FILM-TEAM-C",
+            Opponent = "Bad Film",
+            GameDate = new DateTime(2026, 10, 24, 19, 0, 0, DateTimeKind.Utc),
+            FilmUrl = "not-a-valid-youtube-url"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCreate.StatusCode);
+
+        // PATCH updates and normalizes a raw 11-char video ID
+        var patchResponse = await _client.PatchAsJsonAsync(
+            $"/api/games/{firstGame.Id}/film",
+            new UpdateFilmUrlRequest("XQidK23zSPU"));
+        Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
+        var patchPayload = await patchResponse.Content.ReadFromJsonAsync<UpdateFilmUrlResponse>();
+        Assert.NotNull(patchPayload);
+        Assert.Equal(firstGame.Id, patchPayload.GameId);
+        Assert.Equal("https://www.youtube.com/watch?v=XQidK23zSPU", patchPayload.FilmUrl);
+
+        // Saving the exact same URL again remains idempotent (200 OK, not 404)
+        var repeatPatch = await _client.PatchAsJsonAsync(
+            $"/api/games/{firstGame.Id}/film",
+            new UpdateFilmUrlRequest("https://www.youtube.com/watch?v=XQidK23zSPU"));
+        Assert.Equal(HttpStatusCode.OK, repeatPatch.StatusCode);
+
+        // Verify persistence via GET
+        var reloaded = await _client.GetFromJsonAsync<GameBreakdown>($"/api/games/{firstGame.Id}");
+        Assert.NotNull(reloaded);
+        Assert.Equal("https://www.youtube.com/watch?v=XQidK23zSPU", reloaded.FilmUrl);
+
+        // Clearing filmUrl with null succeeds
+        var clearPatch = await _client.PatchAsJsonAsync(
+            $"/api/games/{firstGame.Id}/film",
+            new UpdateFilmUrlRequest(null));
+        Assert.Equal(HttpStatusCode.OK, clearPatch.StatusCode);
+        var cleared = await _client.GetFromJsonAsync<GameBreakdown>($"/api/games/{firstGame.Id}");
+        Assert.NotNull(cleared);
+        Assert.Null(cleared.FilmUrl);
+
+        // Invalid filmUrl or invalid gameId handled cleanly
+        var invalidPatch = await _client.PatchAsJsonAsync(
+            $"/api/games/{firstGame.Id}/film",
+            new UpdateFilmUrlRequest("https://evil.example/watch?v=dQw4w9WgXcQ"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPatch.StatusCode);
+
+        var missingGamePatch = await _client.PatchAsJsonAsync(
+            "/api/games/not-an-object-id/film",
+            new UpdateFilmUrlRequest("Ns6cdTzH2Rg"));
+        Assert.Equal(HttpStatusCode.NotFound, missingGamePatch.StatusCode);
+    }
+
     private sealed record HealthResponse(string Status);
+    private sealed record UpdateFilmUrlResponse(string GameId, string? FilmUrl);
 }

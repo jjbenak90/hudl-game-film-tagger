@@ -30,6 +30,20 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
         return await games.Find(g => g.Id == gameId).FirstOrDefaultAsync(ct);
     }
 
+    public async Task<bool> UpdateFilmUrlAsync(string gameId, string? filmUrl, CancellationToken ct = default)
+    {
+        if (!ObjectId.TryParse(gameId, out _))
+        {
+            return false;
+        }
+
+        var filter = Builders<GameBreakdown>.Filter.Eq(g => g.Id, gameId);
+        var update = Builders<GameBreakdown>.Update.Set(g => g.FilmUrl, filmUrl);
+
+        var result = await games.UpdateOneAsync(filter, update, cancellationToken: ct);
+        return result.MatchedCount == 1;
+    }
+
     public async Task<bool> AppendPlayEventAsync(string gameId, PlayEvent playEvent, CancellationToken ct = default)
     {
         if (!ObjectId.TryParse(gameId, out _))

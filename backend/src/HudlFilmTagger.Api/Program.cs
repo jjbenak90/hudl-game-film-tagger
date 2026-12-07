@@ -63,8 +63,29 @@ app.MapGet("/api/games/{gameId}", async (string gameId, GameBreakdownRepository 
 
 app.MapPost("/api/games", async (GameBreakdown game, GameBreakdownRepository repo, CancellationToken ct) =>
 {
+    if (!YouTubeUrlValidator.TryNormalize(game.FilmUrl, out var normalizedFilmUrl))
+    {
+        return Results.BadRequest(new { error = "Enter a valid YouTube URL or 11-character video ID." });
+    }
+
+    game.FilmUrl = normalizedFilmUrl;
     await repo.CreateGameAsync(game, ct);
     return Results.Created($"/api/games/{game.Id}", game);
+});
+
+app.MapPatch("/api/games/{gameId}/film", async (
+    string gameId,
+    UpdateFilmUrlRequest request,
+    GameBreakdownRepository repo,
+    CancellationToken ct) =>
+{
+    if (!YouTubeUrlValidator.TryNormalize(request.FilmUrl, out var normalizedFilmUrl))
+    {
+        return Results.BadRequest(new { error = "Enter a valid YouTube URL or 11-character video ID." });
+    }
+
+    var updated = await repo.UpdateFilmUrlAsync(gameId, normalizedFilmUrl, ct);
+    return updated ? Results.Ok(new { gameId, filmUrl = normalizedFilmUrl }) : Results.NotFound();
 });
 
 app.MapPost("/api/games/{gameId}/events", async (

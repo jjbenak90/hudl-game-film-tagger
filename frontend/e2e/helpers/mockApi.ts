@@ -19,6 +19,7 @@ export interface MockGame {
   opponent: string;
   gameDate: string;
   sport: string;
+  filmUrl?: string | null;
   events: MockPlayEvent[];
 }
 
@@ -26,11 +27,46 @@ export interface MockApiOptions {
   initialGames?: MockGame[];
   failGetGames?: boolean;
   failNextCreateGame?: number;
+  failNextUpdateFilm?: number;
   failNextPostEvent?: number;
   failNextDeleteEvent?: number;
   deleteReturns404Once?: boolean;
   failTendencies?: boolean;
   postEventDelayMs?: number;
+}
+
+function normalizeYouTubeUrl(input?: string | null): string | null | undefined {
+  if (!input || !input.trim()) return null;
+  const trimmed = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+    return `https://www.youtube.com/watch?v=${trimmed}`;
+  }
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.toLowerCase();
+    if (host === "youtu.be" || host === "www.youtu.be") {
+      const id = url.pathname.replace(/^\/+|\/+$/g, "");
+      if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return `https://www.youtube.com/watch?v=${id}`;
+    }
+    if (
+      host === "youtube.com" ||
+      host === "www.youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "youtube-nocookie.com" ||
+      host === "www.youtube-nocookie.com"
+    ) {
+      const v = url.searchParams.get("v");
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return `https://www.youtube.com/watch?v=${v}`;
+      const parts = url.pathname.split("/").filter(Boolean);
+      const embedIdx = parts.findIndex((p) => p === "embed" || p === "shorts");
+      if (embedIdx >= 0 && parts[embedIdx + 1] && /^[a-zA-Z0-9_-]{11}$/.test(parts[embedIdx + 1])) {
+        return `https://www.youtube.com/watch?v=${parts[embedIdx + 1]}`;
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 export function createDefaultSeededGames(): MockGame[] {
@@ -41,6 +77,7 @@ export function createDefaultSeededGames(): MockGame[] {
       opponent: "Omaha Westside",
       gameDate: "2026-10-16T19:00:00Z",
       sport: "Football",
+      filmUrl: "https://www.youtube.com/watch?v=Ns6cdTzH2Rg",
       events: [
         {
           eventId: "seed-1",
@@ -137,6 +174,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     games: MockGame[];
     failGetGames: boolean;
     failNextCreateGame: number;
+    failNextUpdateFilm: number;
     failNextPostEvent: number;
     failNextDeleteEvent: number;
     deleteReturns404Once: boolean;
@@ -148,6 +186,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     games: structuredClone(options.initialGames ?? createDefaultSeededGames()),
     failGetGames: options.failGetGames ?? false,
     failNextCreateGame: options.failNextCreateGame ?? 0,
+    failNextUpdateFilm: options.failNextUpdateFilm ?? 0,
     failNextPostEvent: options.failNextPostEvent ?? 0,
     failNextDeleteEvent: options.failNextDeleteEvent ?? 0,
     deleteReturns404Once: options.deleteReturns404Once ?? false,
@@ -175,6 +214,14 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
         return;
       }
       const body = route.request().postDataJSON() as Partial<MockGame>;
+      const normalizedFilmUrl = normalizeYouTubeUrl(body.filmUrl);
+      if (normalizedFilmUrl === undefined) {
+        await route.fulfill({
+          status: 400,
+          json: { error: "Enter a valid YouTube URL or 11-character video ID." },
+        });
+        return;
+      }
       state.nextGameSeq += 1;
       const created: MockGame = {
         id: `67101f40a1b2c3d4e5f600${state.nextGameSeq}`,
@@ -182,6 +229,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
         opponent: body.opponent ?? "Unknown",
         gameDate: body.gameDate ?? new Date().toISOString(),
         sport: body.sport ?? "Football",
+        filmUrl: normalizedFilmUrl,
         events: [],
       };
       state.games = [created, ...state.games];
@@ -190,6 +238,40 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     }
 
     await route.continue();
+  });
+
+  await page.route("**/api/games/*/film", async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.continue();
+      return;
+    }
+
+    if (state.failNextUpdateFilm > 0) {
+      state.failNextUpdateFilm -= 1;
+      await route.fulfill({ status: 500, body: "Failed to save film URL" });
+      return;
+    }
+
+    const match = route.request().url().match(/\/api\/games\/([^/]+)\/film$/);
+    const gameId = match ? decodeURIComponent(match[1]) : "";
+    const game = state.games.find((g) => g.id === gameId);
+    if (!game) {
+      await route.fulfill({ status: 404, body: "Game not found" });
+      return;
+    }
+
+    const body = route.request().postDataJSON() as { filmUrl?: string | null };
+    const normalizedFilmUrl = normalizeYouTubeUrl(body.filmUrl);
+    if (normalizedFilmUrl === undefined) {
+      await route.fulfill({
+        status: 400,
+        json: { error: "Enter a valid YouTube URL or 11-character video ID." },
+      });
+      return;
+    }
+
+    game.filmUrl = normalizedFilmUrl;
+    await route.fulfill({ status: 200, json: { gameId: game.id, filmUrl: normalizedFilmUrl } });
   });
 
   await page.route("**/api/games/*/events", async (route) => {

@@ -6,6 +6,7 @@ import {
   deletePlayEvent,
   getTeamTendencies,
   listGames,
+  updateGameFilmUrl,
   type GameBreakdown,
 } from "./api/filmTaggerApi";
 import {
@@ -13,6 +14,7 @@ import {
   type FormationTendency,
   type LoggedPlay,
 } from "./components/FilmTimelineTagger";
+import { extractYouTubeId } from "./utils/youtube";
 
 function formatGameDate(iso: string): string {
   const parsed = new Date(iso);
@@ -45,6 +47,8 @@ export function App() {
   const [newTeamId, setNewTeamId] = useState("LINCOLN-NORTH-VARSITY");
   const [newOpponent, setNewOpponent] = useState("");
   const [newGameDate, setNewGameDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newFilmUrl, setNewFilmUrl] = useState("");
+  const [newFilmUrlError, setNewFilmUrlError] = useState<string | null>(null);
   const [isCreatingGame, setIsCreatingGame] = useState(false);
 
   const selectedGame = useMemo(
@@ -133,6 +137,13 @@ export function App() {
     e.preventDefault();
     if (!newTeamId.trim() || !newOpponent.trim()) return;
 
+    const trimmedFilmUrl = newFilmUrl.trim();
+    if (trimmedFilmUrl && !extractYouTubeId(trimmedFilmUrl)) {
+      setNewFilmUrlError("Enter a valid YouTube URL or 11-character video ID.");
+      return;
+    }
+
+    setNewFilmUrlError(null);
     setIsCreatingGame(true);
     setErrorMessage(null);
     try {
@@ -141,10 +152,13 @@ export function App() {
         opponent: newOpponent.trim(),
         gameDate: `${newGameDate}T19:00:00Z`,
         sport: "Football",
+        ...(trimmedFilmUrl ? { filmUrl: trimmedFilmUrl } : {}),
       });
       setGames((prev) => [created, ...prev]);
       setSelectedGameId(created.id);
       setNewOpponent("");
+      setNewFilmUrl("");
+      setNewFilmUrlError(null);
       setShowNewGameForm(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to create game";
@@ -152,6 +166,17 @@ export function App() {
     } finally {
       setIsCreatingGame(false);
     }
+  };
+
+  const handleSaveFilmUrl = async (filmUrl: string) => {
+    if (!selectedGame) return;
+
+    const updated = await updateGameFilmUrl(selectedGame.id, filmUrl);
+    setGames((prev) =>
+      prev.map((game) =>
+        game.id === selectedGame.id ? { ...game, filmUrl: updated.filmUrl } : game
+      )
+    );
   };
 
   const handleTagPlay = async (newPlay: Omit<LoggedPlay, "eventId">) => {
@@ -272,7 +297,10 @@ export function App() {
             type="button"
             aria-expanded={showNewGameForm}
             aria-controls="new-game-form"
-            onClick={() => setShowNewGameForm((prev) => !prev)}
+            onClick={() => {
+              setShowNewGameForm((prev) => !prev);
+              setNewFilmUrlError(null);
+            }}
             className={`min-h-9 rounded-lg border border-slate-500 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
           >
             {showNewGameForm ? "Cancel" : "+ New Game"}
@@ -301,7 +329,7 @@ export function App() {
           <form
             id="new-game-form"
             onSubmit={handleCreateGame}
-            className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             <div>
               <label htmlFor="new-team-id" className="mb-1 block text-xs font-medium text-slate-300">
@@ -344,6 +372,31 @@ export function App() {
               />
             </div>
 
+            <div className="sm:col-span-2 lg:col-span-2">
+              <label htmlFor="new-film-url" className="mb-1 block text-xs font-medium text-slate-300">
+                YouTube Film URL (optional)
+              </label>
+              <input
+                id="new-film-url"
+                value={newFilmUrl}
+                onChange={(e) => {
+                  setNewFilmUrl(e.target.value);
+                  if (newFilmUrlError) setNewFilmUrlError(null);
+                }}
+                placeholder="https://www.youtube.com/watch?v=..."
+                aria-invalid={Boolean(newFilmUrlError)}
+                aria-describedby={newFilmUrlError ? "new-film-url-error" : undefined}
+                className={`w-full rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${
+                  newFilmUrlError ? "border-red-400" : "border-slate-500"
+                } ${focusRingClass}`}
+              />
+              {newFilmUrlError && (
+                <p id="new-film-url-error" className="mt-1 text-xs font-medium text-red-300">
+                  {newFilmUrlError}
+                </p>
+              )}
+            </div>
+
             <div className="flex items-end">
               <button
                 type="submit"
@@ -358,12 +411,15 @@ export function App() {
 
         {selectedGame ? (
           <FilmTimelineTagger
+            key={selectedGame.id}
             gameId={selectedGame.id}
+            initialFilmUrl={selectedGame.filmUrl ?? ""}
             tendencies={tendencies}
             isLoadingTendencies={isLoadingTendencies}
             recentPlays={recentPlays}
             onTagPlay={handleTagPlay}
             onDeletePlay={handleDeletePlay}
+            onSaveFilmUrl={handleSaveFilmUrl}
           />
         ) : (
           !isLoadingGames && (

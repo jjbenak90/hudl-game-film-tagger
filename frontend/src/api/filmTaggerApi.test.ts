@@ -6,6 +6,7 @@ import {
   deletePlayEvent,
   getTeamTendencies,
   listGames,
+  updateGameFilmUrl,
 } from "./filmTaggerApi";
 
 function mockJsonResponse(body: unknown, init?: ResponseInit): Response {
@@ -140,6 +141,30 @@ describe("filmTaggerApi", () => {
       2,
       `${API_BASE_URL}/api/teams/LINCOLN%20NORTH/tendencies?down=3`,
       expect.any(Object)
+    );
+  });
+
+  it("updateGameFilmUrl sends PATCH to the game film endpoint", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      mockJsonResponse({
+        gameId: "game/1",
+        filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await updateGameFilmUrl("game/1", "XQidK23zSPU");
+
+    expect(result).toEqual({
+      gameId: "game/1",
+      filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/games/game%2F1/film`,
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ filmUrl: "XQidK23zSPU" }),
+      })
     );
   });
 

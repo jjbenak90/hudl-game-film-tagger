@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { DEFAULT_FILM_URL, extractYouTubeId } from "../utils/youtube";
 
 export interface FormationTendency {
   formation: string;
@@ -23,11 +24,13 @@ export interface LoggedPlay {
 
 interface Props {
   gameId: string;
+  initialFilmUrl?: string | null;
   tendencies: FormationTendency[];
   isLoadingTendencies?: boolean;
   recentPlays: LoggedPlay[];
   onTagPlay: (payload: Omit<LoggedPlay, "eventId">) => Promise<void>;
   onDeletePlay: (eventId: string) => Promise<void> | void;
+  onSaveFilmUrl?: (filmUrl: string) => Promise<void>;
 }
 
 const focusRingClass =
@@ -35,40 +38,20 @@ const focusRingClass =
 const fieldLabelClass = "mb-1 block text-xs font-medium text-slate-300";
 const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${focusRingClass}`;
 
-function extractYouTubeId(input: string): string | null {
-  const trimmed = input.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-  try {
-    const url = new URL(trimmed);
-    if (url.hostname.includes("youtu.be")) {
-      const id = url.pathname.replace("/", "");
-      return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
-    }
-    if (url.hostname.includes("youtube.com")) {
-      const v = url.searchParams.get("v");
-      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
-      const parts = url.pathname.split("/").filter(Boolean);
-      const embedIdx = parts.findIndex((p) => p === "embed" || p === "shorts");
-      if (embedIdx >= 0 && parts[embedIdx + 1] && /^[a-zA-Z0-9_-]{11}$/.test(parts[embedIdx + 1])) {
-        return parts[embedIdx + 1];
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 export const FilmTimelineTagger: React.FC<Props> = ({
+  initialFilmUrl,
   tendencies,
   isLoadingTendencies = false,
   recentPlays,
   onTagPlay,
   onDeletePlay,
+  onSaveFilmUrl,
 }) => {
-  const [filmUrlInput, setFilmUrlInput] = useState("https://www.youtube.com/watch?v=Ns6cdTzH2Rg");
-  const [videoId, setVideoId] = useState<string | null>("Ns6cdTzH2Rg");
+  const resolvedInitialUrl = initialFilmUrl === undefined ? DEFAULT_FILM_URL : (initialFilmUrl ?? "");
+  const [filmUrlInput, setFilmUrlInput] = useState(resolvedInitialUrl);
+  const [videoId, setVideoId] = useState<string | null>(() => extractYouTubeId(resolvedInitialUrl));
   const [filmUrlError, setFilmUrlError] = useState<string | null>(null);
+  const [isSavingFilm, setIsSavingFilm] = useState(false);
   const [seekSeconds, setSeekSeconds] = useState(0);
 
   const [filmSeconds, setFilmSeconds] = useState(0);
@@ -110,18 +93,36 @@ export const FilmTimelineTagger: React.FC<Props> = ({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   }, []);
 
-  const handleLoadFilm = (e: React.FormEvent) => {
+  const handleLoadFilm = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsedId = extractYouTubeId(filmUrlInput);
+    const trimmed = filmUrlInput.trim();
+    const parsedId = extractYouTubeId(trimmed);
     setVideoId(parsedId);
     setSeekSeconds(0);
-    if (parsedId) {
-      setFilmUrlError(null);
-      setAnnouncement(`Loaded YouTube game film (${parsedId}).`);
-    } else {
+    if (!parsedId) {
       const errorText = "Enter a valid YouTube URL or 11-character video ID.";
       setFilmUrlError(errorText);
       setAnnouncement(errorText);
+      return;
+    }
+
+    setFilmUrlError(null);
+    if (!onSaveFilmUrl) {
+      setAnnouncement(`Loaded YouTube game film (${parsedId}).`);
+      return;
+    }
+
+    setIsSavingFilm(true);
+    try {
+      await onSaveFilmUrl(trimmed);
+      setAnnouncement(`Loaded and saved YouTube game film (${parsedId}).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save film URL";
+      const errorText = `Loaded film locally, but could not save to game: ${msg}`;
+      setFilmUrlError(errorText);
+      setAnnouncement(errorText);
+    } finally {
+      setIsSavingFilm(false);
     }
   };
 
@@ -183,6 +184,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           </label>
           <input
             id="yt-url-input"
+            placeholder="https://www.youtube.com/watch?v=..."
             aria-invalid={Boolean(filmUrlError)}
             aria-describedby={filmUrlError ? "yt-url-error" : undefined}
             className={`min-w-0 flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${filmUrlError ? "border-red-400" : "border-slate-500"
@@ -195,9 +197,10 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           />
           <button
             type="submit"
-            className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
+            disabled={isSavingFilm}
+            className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
           >
-            Load Film
+            {isSavingFilm ? "Saving Film..." : "Load Film"}
           </button>
         </div>
         {filmUrlError && (

@@ -13,6 +13,7 @@ test.describe("Game management & multi-game switching", () => {
         opponent: "Millard North",
         gameDate: "2026-10-09T19:00:00Z",
         sport: "Football",
+        filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
         events: [
           {
             eventId: "oc-1",
@@ -36,7 +37,7 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "Trips Right" })).toBeVisible();
 
-    // Switch to second team's game and confirm timeline + tendencies update
+    // Switch to second team's game and confirm timeline, tendencies, and saved film URL update
     const gameSelect = page.getByRole("combobox", { name: "Game:" });
     await gameSelect.selectOption("67101f40a1b2c3d4e5f60002");
 
@@ -44,8 +45,12 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByRole("cell", { name: "Wing-T" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "9.00" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "Trips Right" })).not.toBeVisible();
+    await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
 
-    // Open + New Game form, verify aria-expanded, and create a brand-new game
+    // Open + New Game form, verify aria-expanded, and create a brand-new game (reusing a YouTube URL is allowed)
     const toggleBtn = page.getByRole("button", { name: "+ New Game" });
     await expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     await toggleBtn.click();
@@ -56,10 +61,17 @@ test.describe("Game management & multi-game switching", () => {
     await page.getByRole("textbox", { name: "Team ID" }).fill("LINCOLN-EAST");
     await page.getByRole("textbox", { name: "Opponent" }).fill("Bellevue West");
     await page.getByLabel("Game Date").fill("2026-10-30");
+    await page
+      .getByRole("textbox", { name: "YouTube Film URL (optional)" })
+      .fill("https://www.youtube.com/watch?v=XQidK23zSPU");
     await page.getByRole("button", { name: "Create Game" }).click();
 
-    // Newly created game is selected with empty tendencies
+    // Newly created game is selected with empty tendencies and its saved film URL
     await expect(page.getByText(/LINCOLN-EAST vs\. Bellevue West.*Live MongoDB API/)).toBeVisible();
+    await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
     await expect(
       page.getByRole("cell", { name: "No plays match the current down filter." })
     ).toBeVisible();
@@ -68,9 +80,13 @@ test.describe("Game management & multi-game switching", () => {
       "false"
     );
 
-    // Reload page and confirm new game persisted as the top game in the stateful API
+    // Reload page and confirm new game and its saved filmUrl persisted as the top game
     await page.reload();
     await expect(page.getByText(/LINCOLN-EAST vs\. Bellevue West.*Live MongoDB API/)).toBeVisible();
+    await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
   });
 
   test("handles empty database cleanly and allows creating the first game to start tagging", async ({
