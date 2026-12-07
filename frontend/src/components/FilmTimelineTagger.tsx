@@ -185,9 +185,8 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             id="yt-url-input"
             aria-invalid={Boolean(filmUrlError)}
             aria-describedby={filmUrlError ? "yt-url-error" : undefined}
-            className={`min-w-0 flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${
-              filmUrlError ? "border-red-400" : "border-slate-500"
-            } ${focusRingClass}`}
+            className={`min-w-0 flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${filmUrlError ? "border-red-400" : "border-slate-500"
+              } ${focusRingClass}`}
             value={filmUrlInput}
             onChange={(e) => {
               setFilmUrlInput(e.target.value);
@@ -196,7 +195,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           />
           <button
             type="submit"
-            className={`shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
+            className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
           >
             Load Film
           </button>
@@ -336,7 +335,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
+              className={`min-h-9 w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
             >
               {isSubmitting ? "Saving..." : "Log Play Tag"}
             </button>
@@ -429,7 +428,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setSeekSeconds(sec)}
-                      className={`rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
+                      className={`min-h-8 rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
                     >
                       Jump to {sec}s
                     </button>{" "}
@@ -456,7 +455,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     type="button"
                     aria-label={`Delete play at ${sec} seconds`}
                     onClick={() => onDeletePlay(play.eventId)}
-                    className={`rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
+                    className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
                   >
                     Delete
                   </button>

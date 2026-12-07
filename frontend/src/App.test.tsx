@@ -212,7 +212,8 @@ describe("App (live API integration)", () => {
     expect(newGameToggle).toHaveAttribute("aria-controls", "new-game-form");
 
     await user.click(newGameToggle);
-    expect(await screen.findByRole("textbox", { name: "Opponent" })).toBeInTheDocument();
+    const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
+    expect(opponentInput.closest("form")).toHaveAttribute("id", "new-game-form");
     const cancelToggle = await screen.findByRole("button", { name: "Cancel" });
     expect(cancelToggle).toHaveAttribute("aria-expanded", "true");
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
@@ -241,74 +242,100 @@ describe("App (live API integration)", () => {
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
-  it("exposes top-level banner and main landmarks with a skip-to-main-content link (WCAG 1.3.1, 2.4.1)", async () => {
-    render(<App />);
+    it("exposes top-level banner, main, and region landmarks with keyboard-first skip link (WCAG 1.3.1, 2.4.1)", async () => {
+      const user = userEvent.setup();
+      render(<App />);
 
-    const skipLink = await screen.findByRole("link", { name: "Skip to main content" });
-    const banner = await screen.findByRole("banner");
-    const main = await screen.findByRole("main");
+      const skipLink = await screen.findByRole("link", { name: "Skip to main content" });
+      const banner = await screen.findByRole("banner");
+      const main = await screen.findByRole("main");
+      const breakdownRegion = await screen.findByRole("region", {
+        name: "Game Film Play Breakdown",
+      });
 
-    expect(skipLink).toHaveAttribute("href", "#main-content");
-    expect(main).toHaveAttribute("id", "main-content");
-    expect(main).not.toContainElement(banner);
-  });
+      expect(skipLink).toHaveAttribute("href", "#main-content");
+      expect(skipLink).toHaveClass("focus:bg-orange-500", "focus:text-slate-950");
+      expect(main).toHaveAttribute("id", "main-content");
+      expect(main).toHaveAttribute("tabindex", "-1");
+      expect(main).not.toContainElement(banner);
+      expect(main).toContainElement(breakdownRegion);
 
-  it("applies AA text/border/focus contrast and 320px reflow constraints on App controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7)", async () => {
-    const user = userEvent.setup();
-    vi.mocked(api.listGames)
-      .mockRejectedValueOnce(new Error("API offline"))
-      .mockResolvedValueOnce([SEEDED_GAME]);
+      await user.tab();
+      expect(skipLink).toHaveFocus();
+    });
 
-    render(<App />);
+      it("applies AA contrast, focus, 320px reflow, and >=24px target sizing across all App controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7, 2.5.8)", async () => {
+        const user = userEvent.setup();
+        vi.mocked(api.listGames)
+          .mockRejectedValueOnce(new Error("API offline"))
+          .mockResolvedValueOnce([SEEDED_GAME]);
 
-    // Error alert reflow + Retry button border/focus contrast
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveClass("flex-wrap");
-    const retryBtn = await screen.findByRole("button", { name: "Retry" });
-    expect(retryBtn).toHaveClass("focus-visible:outline-orange-400");
-    expect(retryBtn).not.toHaveClass("focus:outline-none");
+        render(<App />);
 
-    await user.click(retryBtn);
+        // Error alert reflow + Retry button border, focus contrast, and minimum target size
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveClass("flex-wrap");
+        const retryBtn = await screen.findByRole("button", { name: "Retry" });
+        expect(retryBtn).toHaveClass(
+          "min-h-8",
+          "border-red-300/70",
+          "focus-visible:outline-orange-400"
+        );
+        expect(retryBtn).not.toHaveClass("focus:outline-none");
 
-    // Header selects have 320px reflow guards, >= 3:1 borders, and visible focus outlines
-    const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
-    const downSelect = await screen.findByRole("combobox", { name: "Filter Tendencies:" });
-    const newGameBtn = await screen.findByRole("button", { name: "+ New Game" });
+        await user.click(retryBtn);
 
-    expect(gameSelect).toHaveClass(
-      "w-full",
-      "min-w-0",
-      "max-w-full",
-      "border-slate-500",
-      "focus-visible:outline-orange-400"
-    );
-    expect(gameSelect).not.toHaveClass("focus:outline-none", "border-slate-700");
+        // Header controls: 320px reflow guards, >= 3:1 borders, visible focus outlines, >= 24px targets
+        const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+        const downSelect = await screen.findByRole("combobox", { name: "Filter Tendencies:" });
+        const newGameBtn = await screen.findByRole("button", { name: "+ New Game" });
 
-    expect(downSelect).toHaveClass(
-      "min-w-0",
-      "max-w-full",
-      "border-slate-500",
-      "focus-visible:outline-orange-400"
-    );
-    expect(newGameBtn).toHaveClass("border-slate-500", "focus-visible:outline-orange-400");
+        expect(gameSelect).toHaveClass(
+          "min-h-9",
+          "w-full",
+          "min-w-0",
+          "max-w-full",
+          "border-slate-500",
+          "focus-visible:outline-orange-400"
+        );
+        expect(gameSelect.parentElement).toHaveClass("min-w-0", "max-w-full");
+        expect(gameSelect).not.toHaveClass("focus:outline-none", "border-slate-700");
 
-    // Open New Game form and verify AA CTA contrast, placeholder contrast, border, and focus
-    await user.click(newGameBtn);
-    const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
-    const createBtn = await screen.findByRole("button", { name: "Create Game" });
+        expect(downSelect).toHaveClass(
+          "min-h-9",
+          "min-w-0",
+          "max-w-full",
+          "border-slate-500",
+          "focus-visible:outline-orange-400"
+        );
+        expect(newGameBtn).toHaveClass(
+          "min-h-9",
+          "border-slate-500",
+          "focus-visible:outline-orange-400"
+        );
 
-    expect(opponentInput).toHaveClass(
-      "placeholder:text-slate-400",
-      "border-slate-500",
-      "focus-visible:outline-orange-400"
-    );
-    expect(opponentInput).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
+        // Open New Game form and verify AA contrast, borders, focus rings, and target sizes on every field
+        await user.click(newGameBtn);
+        const teamInput = await screen.findByRole("textbox", { name: "Team ID" });
+        const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
+        const gameDateInput = await screen.findByLabelText("Game Date");
+        const createBtn = await screen.findByRole("button", { name: "Create Game" });
 
-    expect(createBtn).toHaveClass(
-      "bg-orange-500",
-      "text-slate-950",
-      "focus-visible:outline-orange-400"
-    );
-    expect(createBtn).not.toHaveClass("text-white");
-  });
-});
+        for (const input of [teamInput, opponentInput, gameDateInput]) {
+          expect(input).toHaveClass(
+            "placeholder:text-slate-400",
+            "border-slate-500",
+            "focus-visible:outline-orange-400"
+          );
+          expect(input).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
+        }
+
+        expect(createBtn).toHaveClass(
+          "min-h-9",
+          "bg-orange-500",
+          "text-slate-950",
+          "focus-visible:outline-orange-400"
+        );
+        expect(createBtn).not.toHaveClass("text-white");
+      });
+    });
