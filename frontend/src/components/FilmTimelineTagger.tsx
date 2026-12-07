@@ -72,25 +72,42 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!e.altKey) return;
-      const key = e.key.toLowerCase();
-      if (key === "r") {
-        e.preventDefault();
-        setPlayType("RUN");
-        setAnnouncement("Play type set to Run");
-      } else if (key === "p") {
-        e.preventDefault();
-        setPlayType("PASS");
-        setAnnouncement("Play type set to Pass");
-      } else if (key === "a") {
-        e.preventDefault();
-        setPlayType("PLAY_ACTION");
-        setAnnouncement("Play type set to Play Action");
-      }
+    const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
+      KeyR: { value: "RUN", label: "Run" },
+      KeyP: { value: "PASS", label: "Pass" },
+      KeyA: { value: "PLAY_ACTION", label: "Play Action" },
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      if (target.isContentEditable) return true;
+      const tag = target.tagName;
+      if (tag === "TEXTAREA") return true;
+      if (tag === "INPUT") {
+        const type = (target as HTMLInputElement).type.toLowerCase();
+        return !["button", "submit", "reset", "checkbox", "radio"].includes(type);
+      }
+      return false;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+
+      const match = HOTKEY_MAP[e.code];
+      if (!match) return;
+
+      const isPlainShortcut = !e.altKey && !e.shiftKey && !isEditableTarget(e.target);
+      const isAltShortcut = e.altKey;
+
+      if (!isPlainShortcut && !isAltShortcut) return;
+
+      e.preventDefault();
+      setPlayType(match.value);
+      setAnnouncement(`Play type set to ${match.label}`);
+    };
+
+    document.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   }, []);
 
   const handleLoadFilm = (e: React.FormEvent) => {
@@ -239,8 +256,12 @@ export const FilmTimelineTagger: React.FC<Props> = ({
         </div>
 
         <div>
-          <label htmlFor="playtype-select" style={{ display: "block", fontSize: "0.85rem" }}>
-            Play Type (Alt+R/P/A)
+          <label
+            htmlFor="playtype-select"
+            title="Press R (Run), P (Pass), or A (Play Action) outside text inputs, or Alt+Shift+R/P/A anywhere"
+            style={{ display: "block", fontSize: "0.85rem" }}
+          >
+            Play Type (R / P / A)
           </label>
           <select
             id="playtype-select"
