@@ -1,6 +1,7 @@
 using HudlFilmTagger.Api.Domain;
 using HudlFilmTagger.Api.Infrastructure;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 using Testcontainers.MongoDb;
 
@@ -199,5 +200,65 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         var remaining = Assert.Single(reloaded.Events);
         Assert.Equal("ev-2", remaining.EventId);
         Assert.Equal("RIGHT", remaining.CustomTags["hashMark"]);
+    }
+
+    [Fact]
+    public async Task SeedGamesJson_DeserializesAndAggregatesAcrossMultipleTeamsAndDowns()
+    {
+        var seedPath = Path.Combine(AppContext.BaseDirectory, "Data", "seed-games.json");
+        Assert.True(File.Exists(seedPath), $"Expected seed file at {seedPath}");
+
+        var rawJson = await File.ReadAllTextAsync(seedPath);
+        var bsonArray = BsonSerializer.Deserialize<BsonArray>(rawJson);
+        var rawDocuments = bsonArray.Select(value => value.AsBsonDocument).ToList();
+
+        var rawCollection = _collection.Database.GetCollection<BsonDocument>(_collection.CollectionNamespace.CollectionName);
+        await rawCollection.InsertManyAsync(rawDocuments);
+
+        var games = await _repo.GetGamesAsync();
+        Assert.Equal(5, games.Count);
+        Assert.All(games, g =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(g.FilmUrl));
+            Assert.NotNull(YouTubeUrlValidator.ExtractVideoId(g.FilmUrl!));
+        });
+        Assert.Equal(games.Count, games.Select(g => g.FilmUrl).Distinct().Count());
+
+        var teams = games.Select(g => g.TeamId).Distinct().OrderBy(t => t).ToList();
+        Assert.Equal(
+            ["CREIGHTON-PREP-VARSITY", "LINCOLN-NORTH-VARSITY", "OMAHA-WESTSIDE-VARSITY"],
+            teams);
+
+        var allEvents = games.SelectMany(g => g.Events).ToList();
+        Assert.Equal(34, allEvents.Count);
+        Assert.Equal(allEvents.Count, allEvents.Select(e => e.EventId).Distinct().Count());
+        Assert.All(games, g => Assert.Equal(DateTimeKind.Utc, g.GameDate.Kind));
+        Assert.All(allEvents, e => Assert.Equal(e.YardsGained >= 15, e.IsExplosive));
+
+        // Verify situational variety: overtime (Q5), negative yardage, zero-yard incompletion, and polymorphic tags
+        Assert.Contains(allEvents, e => e.Quarter == 5);
+        Assert.Contains(allEvents, e => e.YardsGained < 0);
+        Assert.Contains(allEvents, e => e.YardsGained == 0);
+        Assert.Contains(allEvents, e => e.CustomTags.ContainsKey("motion"));
+        Assert.Contains(allEvents, e => e.CustomTags.ContainsKey("redZone"));
+
+        // Verify cross-game tendency aggregation for LINCOLN-NORTH-VARSITY (2 games, 15 plays)
+        var lincolnNorthTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-VARSITY");
+        var tripsRightPass = Assert.Single(
+            lincolnNorthTendencies,
+            t => t.Formation == "Trips Right" && t.PlayType == "PASS");
+        Assert.Equal(4, tripsRightPass.PlayCount);
+        Assert.Equal(21.25, tripsRightPass.AvgYardsPerPlay);
+        Assert.Equal(4, tripsRightPass.ExplosivePlays);
+
+        // Verify every seeded team has plays across all 4 downs
+        foreach (var team in teams)
+        {
+            for (var down = 1; down <= 4; down++)
+            {
+                var downTendencies = await _repo.GetFormationTendenciesAsync(team, downFilter: down);
+                Assert.NotEmpty(downTendencies);
+            }
+        }
     }
 }

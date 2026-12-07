@@ -5,9 +5,10 @@
     "opponent": "Omaha Westside",
     "gameDate": { "$date": "2026-10-16T19:00:00Z" },
     "sport": "Football",
+    "filmUrl": "https://www.youtube.com/watch?v=Ns6cdTzH2Rg",
     "events": [
       {
-        "eventId": "seed-1",
+        "eventId": "ln-ow-1",
         "timestampMs": 14000,
         "quarter": 1,
         "down": 1,
@@ -18,11 +19,12 @@
         "isExplosive": false,
         "customTags": {
           "hashMark": "LEFT",
-          "personnelPackage": "21"
+          "personnelPackage": "21",
+          "front": "4-3 Over"
         }
       },
       {
-        "eventId": "seed-2",
+        "eventId": "ln-ow-2",
         "timestampMs": 49000,
         "quarter": 1,
         "down": 2,
@@ -34,11 +36,12 @@
         "customTags": {
           "hashMark": "RIGHT",
           "personnelPackage": "11",
-          "coverageShell": "Cover 3"
+          "coverageShell": "Cover 3",
+          "result": "1ST_DOWN"
         }
       },
       {
-        "eventId": "seed-3",
+        "eventId": "ln-ow-3",
         "timestampMs": 92000,
         "quarter": 2,
         "down": 3,
@@ -50,11 +53,12 @@
         "customTags": {
           "hashMark": "MIDDLE",
           "personnelPackage": "11",
-          "coverageShell": "Cover 2"
+          "coverageShell": "Cover 2",
+          "result": "1ST_DOWN"
         }
       },
       {
-        "eventId": "seed-4",
+        "eventId": "ln-ow-4",
         "timestampMs": 145000,
         "quarter": 2,
         "down": 1,
@@ -65,7 +69,559 @@
         "isExplosive": false,
         "customTags": {
           "hashMark": "LEFT",
-          "personnelPackage": "11"
+          "personnelPackage": "11",
+          "coverageShell": "Cover 4",
+          "motion": "Jet"
+        }
+      },
+      {
+        "eventId": "ln-ow-5",
+        "timestampMs": 210000,
+        "quarter": 3,
+        "down": 2,
+        "distance": 8,
+        "formation": "Empty 5-Wide",
+        "playType": "PASS",
+        "yardsGained": -6,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "10",
+          "coverageShell": "Cover 0",
+          "result": "SACK"
+        }
+      },
+      {
+        "eventId": "ln-ow-6",
+        "timestampMs": 265000,
+        "quarter": 3,
+        "down": 3,
+        "distance": 14,
+        "formation": "Trips Right",
+        "playType": "PASS",
+        "yardsGained": 28,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "11",
+          "coverageShell": "Quarters",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "ln-ow-7",
+        "timestampMs": 330000,
+        "quarter": 4,
+        "down": 4,
+        "distance": 2,
+        "formation": "I-Form Right",
+        "playType": "RUN",
+        "yardsGained": 4,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "22",
+          "front": "Goal Line 5-3",
+          "redZone": "true",
+          "result": "TD"
+        }
+      },
+      {
+        "eventId": "ln-ow-8",
+        "timestampMs": 398000,
+        "quarter": 4,
+        "down": 1,
+        "distance": 10,
+        "formation": "Spread Doubles",
+        "playType": "RUN",
+        "yardsGained": 17,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "11",
+          "front": "Nickel 4-2-5",
+          "motion": "Orbit"
+        }
+      }
+    ]
+  },
+  {
+    "_id": { "$oid": "67101f40a1b2c3d4e5f60002" },
+    "teamId": "LINCOLN-NORTH-VARSITY",
+    "opponent": "Lincoln East",
+    "gameDate": { "$date": "2026-10-23T19:00:00Z" },
+    "sport": "Football",
+    "filmUrl": "https://www.youtube.com/watch?v=XQidK23zSPU",
+    "events": [
+      {
+        "eventId": "ln-le-1",
+        "timestampMs": 18000,
+        "quarter": 1,
+        "down": 1,
+        "distance": 10,
+        "formation": "Shotgun Offset",
+        "playType": "RUN",
+        "yardsGained": 8,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "11",
+          "front": "Nickel 4-2-5"
+        }
+      },
+      {
+        "eventId": "ln-le-2",
+        "timestampMs": 64000,
+        "quarter": 1,
+        "down": 2,
+        "distance": 2,
+        "formation": "I-Form Right",
+        "playType": "PLAY_ACTION",
+        "yardsGained": 31,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "21",
+          "coverageShell": "Cover 1",
+          "result": "TD"
+        }
+      },
+      {
+        "eventId": "ln-le-3",
+        "timestampMs": 115000,
+        "quarter": 2,
+        "down": 3,
+        "distance": 5,
+        "formation": "Bunch Left",
+        "playType": "PASS",
+        "yardsGained": 9,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 3",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "ln-le-4",
+        "timestampMs": 172000,
+        "quarter": 2,
+        "down": 1,
+        "distance": 10,
+        "formation": "Trips Right",
+        "playType": "RUN",
+        "yardsGained": 5,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "11",
+          "front": "4-3 Over"
+        }
+      },
+      {
+        "eventId": "ln-le-5",
+        "timestampMs": 240000,
+        "quarter": 3,
+        "down": 3,
+        "distance": 7,
+        "formation": "Trips Right",
+        "playType": "PASS",
+        "yardsGained": 19,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 2",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "ln-le-6",
+        "timestampMs": 310000,
+        "quarter": 4,
+        "down": 2,
+        "distance": 10,
+        "formation": "Bunch Left",
+        "playType": "PASS",
+        "yardsGained": 24,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 4",
+          "redZone": "true"
+        }
+      },
+      {
+        "eventId": "ln-le-7",
+        "timestampMs": 376000,
+        "quarter": 4,
+        "down": 4,
+        "distance": 1,
+        "formation": "I-Form Right",
+        "playType": "RUN",
+        "yardsGained": 3,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "22",
+          "front": "Goal Line 5-3",
+          "result": "1ST_DOWN"
+        }
+      }
+    ]
+  },
+  {
+    "_id": { "$oid": "67101f40a1b2c3d4e5f60003" },
+    "teamId": "OMAHA-WESTSIDE-VARSITY",
+    "opponent": "Millard South",
+    "gameDate": { "$date": "2026-10-09T19:00:00Z" },
+    "sport": "Football",
+    "filmUrl": "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+    "events": [
+      {
+        "eventId": "ow-ms-1",
+        "timestampMs": 22000,
+        "quarter": 1,
+        "down": 1,
+        "distance": 10,
+        "formation": "Pistol Strong",
+        "playType": "RUN",
+        "yardsGained": 7,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "12",
+          "front": "3-4 Bear"
+        }
+      },
+      {
+        "eventId": "ow-ms-2",
+        "timestampMs": 58000,
+        "quarter": 1,
+        "down": 2,
+        "distance": 3,
+        "formation": "Ace Twins",
+        "playType": "PLAY_ACTION",
+        "yardsGained": 42,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "12",
+          "coverageShell": "Cover 3",
+          "motion": "Shift Strong",
+          "result": "TD"
+        }
+      },
+      {
+        "eventId": "ow-ms-3",
+        "timestampMs": 124000,
+        "quarter": 2,
+        "down": 3,
+        "distance": 8,
+        "formation": "Trips Left",
+        "playType": "PASS",
+        "yardsGained": 14,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 2",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "ow-ms-4",
+        "timestampMs": 188000,
+        "quarter": 2,
+        "down": 1,
+        "distance": 10,
+        "formation": "Ace Twins",
+        "playType": "RUN",
+        "yardsGained": -2,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "12",
+          "front": "3-4 Bear",
+          "result": "TFL"
+        }
+      },
+      {
+        "eventId": "ow-ms-5",
+        "timestampMs": 255000,
+        "quarter": 3,
+        "down": 2,
+        "distance": 12,
+        "formation": "Empty Quads",
+        "playType": "PASS",
+        "yardsGained": 18,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "10",
+          "coverageShell": "Quarters",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "ow-ms-6",
+        "timestampMs": 318000,
+        "quarter": 3,
+        "down": 3,
+        "distance": 4,
+        "formation": "Trips Left",
+        "playType": "PASS",
+        "yardsGained": 15,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 1",
+          "redZone": "true"
+        }
+      },
+      {
+        "eventId": "ow-ms-7",
+        "timestampMs": 405000,
+        "quarter": 4,
+        "down": 4,
+        "distance": 1,
+        "formation": "Pistol Strong",
+        "playType": "RUN",
+        "yardsGained": 3,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "22",
+          "front": "Goal Line 5-3",
+          "result": "1ST_DOWN"
+        }
+      }
+    ]
+  },
+  {
+    "_id": { "$oid": "67101f40a1b2c3d4e5f60004" },
+    "teamId": "OMAHA-WESTSIDE-VARSITY",
+    "opponent": "Bellevue West",
+    "gameDate": { "$date": "2026-10-30T19:00:00Z" },
+    "sport": "Football",
+    "filmUrl": "https://www.youtube.com/watch?v=uG-Osk2lcaE",
+    "events": [
+      {
+        "eventId": "ow-bw-1",
+        "timestampMs": 19000,
+        "quarter": 1,
+        "down": 1,
+        "distance": 10,
+        "formation": "Ace Twins",
+        "playType": "PLAY_ACTION",
+        "yardsGained": 19,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "12",
+          "coverageShell": "Cover 3"
+        }
+      },
+      {
+        "eventId": "ow-bw-2",
+        "timestampMs": 82000,
+        "quarter": 2,
+        "down": 2,
+        "distance": 6,
+        "formation": "Pistol Strong",
+        "playType": "RUN",
+        "yardsGained": 16,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "12",
+          "front": "4-3 Over",
+          "motion": "Jet"
+        }
+      },
+      {
+        "eventId": "ow-bw-3",
+        "timestampMs": 164000,
+        "quarter": 3,
+        "down": 3,
+        "distance": 9,
+        "formation": "Trips Left",
+        "playType": "PASS",
+        "yardsGained": 0,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 4",
+          "result": "INC"
+        }
+      },
+      {
+        "eventId": "ow-bw-4",
+        "timestampMs": 270000,
+        "quarter": 4,
+        "down": 4,
+        "distance": 3,
+        "formation": "Ace Twins",
+        "playType": "PASS",
+        "yardsGained": 12,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "12",
+          "coverageShell": "Cover 1",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "ow-bw-5",
+        "timestampMs": 360000,
+        "quarter": 5,
+        "down": 2,
+        "distance": 7,
+        "formation": "Empty Quads",
+        "playType": "PASS",
+        "yardsGained": 25,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "10",
+          "coverageShell": "Cover 2",
+          "redZone": "true",
+          "result": "TD"
+        }
+      },
+      {
+        "eventId": "ow-bw-6",
+        "timestampMs": 412000,
+        "quarter": 5,
+        "down": 1,
+        "distance": 10,
+        "formation": "Pistol Strong",
+        "playType": "PLAY_ACTION",
+        "yardsGained": 13,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "12",
+          "coverageShell": "Cover 3"
+        }
+      }
+    ]
+  },
+  {
+    "_id": { "$oid": "67101f40a1b2c3d4e5f60005" },
+    "teamId": "CREIGHTON-PREP-VARSITY",
+    "opponent": "Papillion-La Vista South",
+    "gameDate": { "$date": "2026-10-02T19:00:00Z" },
+    "sport": "Football",
+    "filmUrl": "https://www.youtube.com/watch?v=99mhTuVb7Pw",
+    "events": [
+      {
+        "eventId": "cp-ps-1",
+        "timestampMs": 12000,
+        "quarter": 1,
+        "down": 1,
+        "distance": 10,
+        "formation": "Wing-T Right",
+        "playType": "RUN",
+        "yardsGained": 9,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "21",
+          "front": "4-3 Over",
+          "motion": "Orbit"
+        }
+      },
+      {
+        "eventId": "cp-ps-2",
+        "timestampMs": 54000,
+        "quarter": 1,
+        "down": 2,
+        "distance": 1,
+        "formation": "Heavy Jumbo",
+        "playType": "RUN",
+        "yardsGained": 4,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "22",
+          "front": "Goal Line 5-3",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "cp-ps-3",
+        "timestampMs": 128000,
+        "quarter": 2,
+        "down": 1,
+        "distance": 10,
+        "formation": "Wing-T Right",
+        "playType": "PLAY_ACTION",
+        "yardsGained": 27,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "21",
+          "coverageShell": "Cover 3",
+          "motion": "Jet",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "cp-ps-4",
+        "timestampMs": 205000,
+        "quarter": 3,
+        "down": 3,
+        "distance": 6,
+        "formation": "I-Form Twin",
+        "playType": "PASS",
+        "yardsGained": 11,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "21",
+          "coverageShell": "Cover 2",
+          "result": "1ST_DOWN"
+        }
+      },
+      {
+        "eventId": "cp-ps-5",
+        "timestampMs": 288000,
+        "quarter": 3,
+        "down": 2,
+        "distance": 8,
+        "formation": "Wing-T Right",
+        "playType": "RUN",
+        "yardsGained": 18,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "21",
+          "front": "3-4 Bear",
+          "redZone": "true",
+          "result": "TD"
+        }
+      },
+      {
+        "eventId": "cp-ps-6",
+        "timestampMs": 352000,
+        "quarter": 4,
+        "down": 4,
+        "distance": 2,
+        "formation": "Heavy Jumbo",
+        "playType": "RUN",
+        "yardsGained": 5,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "22",
+          "front": "Goal Line 5-3",
+          "result": "1ST_DOWN"
         }
       }
     ]
