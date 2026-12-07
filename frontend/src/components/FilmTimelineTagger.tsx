@@ -30,9 +30,10 @@ interface Props {
   onDeletePlay: (eventId: string) => Promise<void> | void;
 }
 
+const focusRingClass =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400";
 const fieldLabelClass = "mb-1 block text-xs font-medium text-slate-300";
-const fieldControlClass =
-"w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${focusRingClass}`;
 
 function extractYouTubeId(input: string): string | null {
   const trimmed = input.trim();
@@ -184,8 +185,9 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             id="yt-url-input"
             aria-invalid={Boolean(filmUrlError)}
             aria-describedby={filmUrlError ? "yt-url-error" : undefined}
-            className={`flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 ${filmUrlError ? "border-red-400" : "border-slate-700"
-              }`}
+            className={`flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${
+              filmUrlError ? "border-red-400" : "border-slate-500"
+            } ${focusRingClass}`}
             value={filmUrlInput}
             onChange={(e) => {
               setFilmUrlInput(e.target.value);
@@ -194,7 +196,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           />
           <button
             type="submit"
-            className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-500/60 hover:bg-slate-700"
+            className={`shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
           >
             Load Film
           </button>
@@ -334,7 +336,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className={`w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
             >
               {isSubmitting ? "Saving..." : "Log Play Tag"}
             </button>
@@ -427,7 +429,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setSeekSeconds(sec)}
-                      className="rounded-md border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25"
+                      className={`rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
                     >
                       Jump to {sec}s
                     </button>{" "}
@@ -454,7 +456,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     type="button"
                     aria-label={`Delete play at ${sec} seconds`}
                     onClick={() => onDeletePlay(play.eventId)}
-                    className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-red-500/50 hover:bg-red-950/60 hover:text-red-200"
+                    className={`rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
                   >
                     Delete
                   </button>

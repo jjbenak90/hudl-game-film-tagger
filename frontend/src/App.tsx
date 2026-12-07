@@ -25,10 +25,10 @@ function formatGameDate(iso: string): string {
   });
 }
 
-const inputClass =
-"w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
-const selectClass =
-  "rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+const focusRingClass =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400";
+const inputClass = `w-full rounded-lg border border-slate-500 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${focusRingClass}`;
+const selectClass = `rounded-lg border border-slate-500 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 focus:border-orange-400 ${focusRingClass}`;
 
 export function App() {
   const [games, setGames] = useState<GameBreakdown[]>([]);
@@ -267,7 +267,7 @@ export function App() {
             aria-expanded={showNewGameForm}
             aria-controls="new-game-form"
             onClick={() => setShowNewGameForm((prev) => !prev)}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-500/60 hover:bg-slate-700"
+            className={`rounded-lg border border-slate-500 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
           >
             {showNewGameForm ? "Cancel" : "+ New Game"}
           </button>
@@ -284,7 +284,7 @@ export function App() {
             <button
               type="button"
               onClick={handleRetry}
-              className="shrink-0 rounded-lg border border-red-400/40 bg-red-900/60 px-3 py-1 text-xs font-semibold text-red-100 transition hover:bg-red-800/70"
+              className={`shrink-0 rounded-lg border border-red-300/70 bg-red-900/60 px-3 py-1 text-xs font-semibold text-red-100 transition hover:bg-red-800/70 ${focusRingClass}`}
             >
               Retry
             </button>
@@ -342,7 +342,7 @@ export function App() {
               <button
                 type="submit"
                 disabled={isCreatingGame}
-                className="w-full rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`w-full rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
               >
                 {isCreatingGame ? "Creating..." : "Create Game"}
               </button>
