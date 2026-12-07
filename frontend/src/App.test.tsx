@@ -191,4 +191,44 @@ describe("App (live API integration)", () => {
     await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
     expect(api.deletePlayEvent).toHaveBeenCalledWith(SEEDED_GAME.id, "created-ev-1");
   });
+
+  it("toggles the new-game form and renders all UI states without inline styles", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listGames)
+      .mockRejectedValueOnce(new Error("Temporary outage"))
+      .mockResolvedValueOnce([SEEDED_GAME]);
+
+    const { container } = render(<App />);
+
+    await screen.findByRole("alert");
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+
+    await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+    expect(await screen.findByRole("textbox", { name: "Opponent" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox", { name: "Opponent" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "+ New Game" })).toBeInTheDocument();
+  });
+
+  it("shows empty-state guidance when no games exist", async () => {
+    vi.mocked(api.listGames).mockResolvedValueOnce([]);
+
+    const { container } = render(<App />);
+
+    expect(await screen.findByText("No games found in MongoDB")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/No games are currently stored\./)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Game:" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Game Film Play Breakdown" })
+    ).not.toBeInTheDocument();
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+  });
 });

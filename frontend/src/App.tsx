@@ -25,6 +25,11 @@ function formatGameDate(iso: string): string {
   });
 }
 
+const inputClass =
+  "w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+const selectClass =
+  "rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+
 export function App() {
   const [games, setGames] = useState<GameBreakdown[]>([]);
   const [selectedGameId, setSelectedGameId] = useState<string>("");
@@ -188,20 +193,19 @@ export function App() {
   );
 
   return (
-    <main style={{ maxWidth: "960px", margin: "0 auto", padding: "1.5rem", fontFamily: "system-ui, sans-serif" }}>
-      <header
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: "1rem",
-          marginBottom: "1rem",
-        }}
-      >
+    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
-          <h1 style={{ margin: 0 }}>Hudl Game Film Tagger</h1>
-          <p style={{ margin: "0.25rem 0 0", color: "#555" }}>
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-6 w-1.5 rounded-full bg-orange-500"
+            />
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Hudl Game Film Tagger
+            </h1>
+          </div>
+          <p className="mt-1.5 text-sm text-slate-400">
             {selectedGame
               ? `${selectedGame.teamId} vs. ${selectedGame.opponent} (${formatGameDate(selectedGame.gameDate)}) — Live MongoDB API`
               : isLoadingGames
@@ -210,16 +214,17 @@ export function App() {
           </p>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" }}>
+        <div className="flex flex-wrap items-center gap-3">
           {games.length > 0 && (
-            <div>
-              <label htmlFor="game-select" style={{ marginRight: "0.4rem", fontWeight: 600 }}>
+            <div className="flex items-center gap-2">
+              <label htmlFor="game-select" className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Game:
               </label>
               <select
                 id="game-select"
                 value={selectedGame?.id ?? ""}
                 onChange={(e) => setSelectedGameId(e.target.value)}
+                className={selectClass}
               >
                 {games.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -230,8 +235,8 @@ export function App() {
             </div>
           )}
 
-          <div>
-            <label htmlFor="down-filter" style={{ marginRight: "0.4rem", fontWeight: 600 }}>
+          <div className="flex items-center gap-2">
+            <label htmlFor="down-filter" className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               Filter Tendencies:
             </label>
             <select
@@ -240,6 +245,7 @@ export function App() {
               onChange={(e) =>
                 setDownFilter(e.target.value === "ALL" ? "ALL" : Number(e.target.value))
               }
+              className={selectClass}
             >
               <option value="ALL">All Downs</option>
               <option value={1}>1st Down</option>
@@ -249,7 +255,11 @@ export function App() {
             </select>
           </div>
 
-          <button type="button" onClick={() => setShowNewGameForm((prev) => !prev)}>
+          <button
+            type="button"
+            onClick={() => setShowNewGameForm((prev) => !prev)}
+            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-500/60 hover:bg-slate-700"
+          >
             {showNewGameForm ? "Cancel" : "+ New Game"}
           </button>
         </div>
@@ -258,21 +268,14 @@ export function App() {
       {errorMessage && (
         <div
           role="alert"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "1rem",
-            padding: "0.75rem 1rem",
-            marginBottom: "1rem",
-            backgroundColor: "#fef2f2",
-            border: "1px solid #fecaca",
-            borderRadius: "6px",
-            color: "#991b1b",
-          }}
+          className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-sm text-red-200"
         >
           <span>{errorMessage}</span>
-          <button type="button" onClick={handleRetry}>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="shrink-0 rounded-lg border border-red-400/40 bg-red-900/60 px-3 py-1 text-xs font-semibold text-red-100 transition hover:bg-red-800/70"
+          >
             Retry
           </button>
         </div>
@@ -281,19 +284,10 @@ export function App() {
       {showNewGameForm && (
         <form
           onSubmit={handleCreateGame}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            gap: "0.75rem",
-            padding: "1rem",
-            border: "1px solid #d1d5db",
-            borderRadius: "6px",
-            marginBottom: "1rem",
-            backgroundColor: "#f9fafb",
-          }}
+          className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <div>
-            <label htmlFor="new-team-id" style={{ display: "block", fontSize: "0.85rem" }}>
+            <label htmlFor="new-team-id" className="mb-1 block text-xs font-medium text-slate-300">
               Team ID
             </label>
             <input
@@ -301,12 +295,12 @@ export function App() {
               value={newTeamId}
               onChange={(e) => setNewTeamId(e.target.value)}
               required
-              style={{ width: "100%" }}
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label htmlFor="new-opponent" style={{ display: "block", fontSize: "0.85rem" }}>
+            <label htmlFor="new-opponent" className="mb-1 block text-xs font-medium text-slate-300">
               Opponent
             </label>
             <input
@@ -315,12 +309,12 @@ export function App() {
               onChange={(e) => setNewOpponent(e.target.value)}
               placeholder="e.g. Lincoln East"
               required
-              style={{ width: "100%" }}
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label htmlFor="new-game-date" style={{ display: "block", fontSize: "0.85rem" }}>
+            <label htmlFor="new-game-date" className="mb-1 block text-xs font-medium text-slate-300">
               Game Date
             </label>
             <input
@@ -329,15 +323,15 @@ export function App() {
               value={newGameDate}
               onChange={(e) => setNewGameDate(e.target.value)}
               required
-              style={{ width: "100%" }}
+              className={inputClass}
             />
           </div>
 
-          <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <div className="flex items-end">
             <button
               type="submit"
               disabled={isCreatingGame}
-              style={{ width: "100%", padding: "0.45rem", fontWeight: 600 }}
+              className="w-full rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isCreatingGame ? "Creating..." : "Create Game"}
             </button>
@@ -356,9 +350,10 @@ export function App() {
         />
       ) : (
         !isLoadingGames && (
-          <p style={{ color: "#555" }}>
-            No games are currently stored. Click <strong>+ New Game</strong> above to start a breakdown.
-          </p>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
+            No games are currently stored. Click <strong className="text-slate-200">+ New Game</strong>{" "}
+            above to start a breakdown.
+          </div>
         )
       )}
     </main>

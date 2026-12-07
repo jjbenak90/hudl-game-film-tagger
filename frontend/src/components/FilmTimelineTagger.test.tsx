@@ -218,4 +218,40 @@ describe("FilmTimelineTagger", () => {
     );
     expect(await screen.findByRole("cell", { name: "19.00" })).toBeInTheDocument();
   });
+
+  it("renders hotkey hints, conditional explosive badges, and zero inline styles", async () => {
+    const mixedPlays: LoggedPlay[] = [
+      ...SAMPLE_PLAYS,
+      {
+        eventId: "seed-2",
+        timestampMs: 14000,
+        quarter: 1,
+        down: 1,
+        distance: 10,
+        formation: "I-Form Right",
+        playType: "RUN",
+        yardsGained: 6,
+        isExplosive: false,
+      },
+    ];
+
+    const { container } = render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={mixedPlays}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText(/Hotkeys:/)).toBeInTheDocument();
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("[Explosive]");
+    expect(items[1]).not.toHaveTextContent("[Explosive]");
+
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+  });
 });

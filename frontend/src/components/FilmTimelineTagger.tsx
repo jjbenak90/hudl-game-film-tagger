@@ -30,6 +30,10 @@ interface Props {
   onDeletePlay: (eventId: string) => Promise<void> | void;
 }
 
+const fieldLabelClass = "mb-1 block text-xs font-medium text-slate-300";
+const fieldControlClass =
+  "w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+
 function extractYouTubeId(input: string): string | null {
   const trimmed = input.trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
@@ -153,28 +157,48 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   };
 
   return (
-    <section aria-labelledby="film-tagger-heading">
-      <h2 id="film-tagger-heading">Game Film Play Breakdown</h2>
+    <section aria-labelledby="film-tagger-heading" className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="film-tagger-heading" className="text-lg font-semibold text-white">
+          Game Film Play Breakdown
+        </h2>
+        <span className="text-xs text-slate-400">
+          Hotkeys: <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">R</kbd>{" "}
+          Run · <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">P</kbd>{" "}
+          Pass · <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">A</kbd>{" "}
+          Play Action
+        </span>
+      </div>
 
-      <form onSubmit={handleLoadFilm} style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
-        <label htmlFor="yt-url-input" style={{ alignSelf: "center", fontWeight: 600 }}>
+      <form
+        onSubmit={handleLoadFilm}
+        className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-3 sm:flex-row sm:items-center"
+      >
+        <label
+          htmlFor="yt-url-input"
+          className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-300"
+        >
           YouTube Film URL:
         </label>
         <input
           id="yt-url-input"
-          style={{ flex: 1, padding: "0.4rem" }}
+          className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
           value={filmUrlInput}
           onChange={(e) => setFilmUrlInput(e.target.value)}
         />
-        <button type="submit">Load Film</button>
+        <button
+          type="submit"
+          className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-500/60 hover:bg-slate-700"
+        >
+          Load Film
+        </button>
       </form>
 
       {videoId && (
-        <div style={{ marginBottom: "1.25rem" }}>
+        <div className="overflow-hidden rounded-xl border border-slate-800 bg-black shadow-lg">
           <iframe
             key={`${videoId}-${seekSeconds}`}
-            width="100%"
-            height="450"
+            className="aspect-video w-full"
             src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekSeconds}&autoplay=${seekSeconds > 0 ? 1 : 0}`}
             title="YouTube game film player"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -183,201 +207,225 @@ export const FilmTimelineTagger: React.FC<Props> = ({
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-          gap: "0.75rem",
-          padding: "1rem",
-          border: "1px solid #ccc",
-          borderRadius: "6px",
-          marginBottom: "1rem",
-        }}
-      >
-        <div>
-          <label htmlFor="film-sec-input" style={{ display: "block", fontSize: "0.85rem" }}>
-            Timestamp (sec)
-          </label>
-          <input
-            id="film-sec-input"
-            type="number"
-            min={0}
-            value={filmSeconds}
-            onChange={(e) => setFilmSeconds(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
-        </div>
+      <div className="space-y-2">
+        <form
+          onSubmit={handleSubmit}
+          className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 md:grid-cols-4"
+        >
+          <div>
+            <label htmlFor="film-sec-input" className={fieldLabelClass}>
+              Timestamp (sec)
+            </label>
+            <input
+              id="film-sec-input"
+              type="number"
+              min={0}
+              value={filmSeconds}
+              onChange={(e) => setFilmSeconds(Number(e.target.value))}
+              className={fieldControlClass}
+            />
+          </div>
 
-        <div>
-          <label htmlFor="quarter-input" style={{ display: "block", fontSize: "0.85rem" }}>
-            Quarter
-          </label>
-          <input
-            id="quarter-input"
-            type="number"
-            min={1}
-            max={5}
-            value={quarter}
-            onChange={(e) => setQuarter(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
-        </div>
+          <div>
+            <label htmlFor="quarter-input" className={fieldLabelClass}>
+              Quarter
+            </label>
+            <input
+              id="quarter-input"
+              type="number"
+              min={1}
+              max={5}
+              value={quarter}
+              onChange={(e) => setQuarter(Number(e.target.value))}
+              className={fieldControlClass}
+            />
+          </div>
 
-        <div>
-          <label htmlFor="down-input" style={{ display: "block", fontSize: "0.85rem" }}>
-            Down
-          </label>
-          <input
-            id="down-input"
-            type="number"
-            min={1}
-            max={4}
-            value={down}
-            onChange={(e) => setDown(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
-        </div>
+          <div>
+            <label htmlFor="down-input" className={fieldLabelClass}>
+              Down
+            </label>
+            <input
+              id="down-input"
+              type="number"
+              min={1}
+              max={4}
+              value={down}
+              onChange={(e) => setDown(Number(e.target.value))}
+              className={fieldControlClass}
+            />
+          </div>
 
-        <div>
-          <label htmlFor="distance-input" style={{ display: "block", fontSize: "0.85rem" }}>
-            Distance
-          </label>
-          <input
-            id="distance-input"
-            type="number"
-            min={1}
-            max={99}
-            value={distance}
-            onChange={(e) => setDistance(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
-        </div>
+          <div>
+            <label htmlFor="distance-input" className={fieldLabelClass}>
+              Distance
+            </label>
+            <input
+              id="distance-input"
+              type="number"
+              min={1}
+              max={99}
+              value={distance}
+              onChange={(e) => setDistance(Number(e.target.value))}
+              className={fieldControlClass}
+            />
+          </div>
 
-        <div>
-          <label htmlFor="formation-input" style={{ display: "block", fontSize: "0.85rem" }}>
-            Formation
-          </label>
-          <input
-            id="formation-input"
-            value={formation}
-            onChange={(e) => setFormation(e.target.value)}
-            required
-            style={{ width: "100%" }}
-          />
-        </div>
+          <div>
+            <label htmlFor="formation-input" className={fieldLabelClass}>
+              Formation
+            </label>
+            <input
+              id="formation-input"
+              value={formation}
+              onChange={(e) => setFormation(e.target.value)}
+              required
+              className={fieldControlClass}
+            />
+          </div>
 
-        <div>
-          <label
-            htmlFor="playtype-select"
-            title="Press R (Run), P (Pass), or A (Play Action) outside text inputs, or Alt+Shift+R/P/A anywhere"
-            style={{ display: "block", fontSize: "0.85rem" }}
-          >
-            Play Type (R / P / A)
-          </label>
-          <select
-            id="playtype-select"
-            value={playType}
-            onChange={(e) => setPlayType(e.target.value)}
-            style={{ width: "100%" }}
-          >
-            <option value="RUN">Run</option>
-            <option value="PASS">Pass</option>
-            <option value="PLAY_ACTION">Play Action</option>
-          </select>
-        </div>
+          <div>
+            <label
+              htmlFor="playtype-select"
+              title="Press R (Run), P (Pass), or A (Play Action) outside text inputs, or Alt+Shift+R/P/A anywhere"
+              className={fieldLabelClass}
+            >
+              Play Type (R / P / A)
+            </label>
+            <select
+              id="playtype-select"
+              value={playType}
+              onChange={(e) => setPlayType(e.target.value)}
+              className={fieldControlClass}
+            >
+              <option value="RUN">Run</option>
+              <option value="PASS">Pass</option>
+              <option value="PLAY_ACTION">Play Action</option>
+            </select>
+          </div>
 
-        <div>
-          <label htmlFor="yards-input" style={{ display: "block", fontSize: "0.85rem" }}>
-            Yards Gained
-          </label>
-          <input
-            id="yards-input"
-            type="number"
-            value={yardsGained}
-            onChange={(e) => setYardsGained(Number(e.target.value))}
-            style={{ width: "100%" }}
-          />
-        </div>
+          <div>
+            <label htmlFor="yards-input" className={fieldLabelClass}>
+              Yards Gained
+            </label>
+            <input
+              id="yards-input"
+              type="number"
+              value={yardsGained}
+              onChange={(e) => setYardsGained(Number(e.target.value))}
+              className={fieldControlClass}
+            />
+          </div>
 
-        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <div className="flex items-end">
             <button
               type="submit"
               disabled={isSubmitting}
-              style={{ width: "100%", padding: "0.45rem", fontWeight: 600 }}
+              className="w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSubmitting ? "Saving..." : "Log Play Tag"}
             </button>
-        </div>
-      </form>
+          </div>
+        </form>
 
-      <div role="status" aria-live="polite" style={{ minHeight: "1.5rem", marginBottom: "1rem", color: "#0b57d0" }}>
-        {announcement}
+        <div
+          role="status"
+          aria-live="polite"
+          className="min-h-6 px-1 text-sm font-medium text-sky-400"
+        >
+          {announcement}
+        </div>
       </div>
 
-      <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "1.5rem" }}>
-        <caption style={{ textAlign: "left", fontWeight: 700, marginBottom: "0.5rem" }}>
-          Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
-        </caption>
-        <thead>
-          <tr style={{ borderBottom: "2px solid #333", textAlign: "left" }}>
-            <th scope="col">Formation</th>
-            <th scope="col">Play Type</th>
-            <th scope="col">Plays</th>
-            <th scope="col">Avg Yards</th>
-            <th scope="col">Explosive (15+ yds)</th>
-          </tr>
-        </thead>
-        <tbody>
-              {tendencies.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ color: "#555" }}>
-                    No plays match the current down filter.
-                  </td>
-                </tr>
-              ) : (
-            tendencies.map((row) => (
-              <tr key={`${row.formation}-${row.playType}`} style={{ borderBottom: "1px solid #ddd" }}>
-                <td>{row.formation}</td>
-                <td>{row.playType}</td>
-                <td>{row.playCount}</td>
-                <td>{row.avgYardsPerPlay.toFixed(2)}</td>
-                <td>{row.explosivePlays}</td>
+      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70">
+        <table className="w-full border-collapse text-left text-sm">
+          <caption className="border-b border-slate-800 bg-slate-900 px-4 py-3 text-left text-base font-semibold text-white">
+            Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
+          </caption>
+          <thead>
+            <tr className="border-b border-slate-800 bg-slate-900/50 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <th scope="col" className="px-4 py-2.5">
+                Formation
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Play Type
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Plays
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Avg Yards
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Explosive (15+ yds)
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/80">
+            {tendencies.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  No plays match the current down filter.
+                </td>
               </tr>
+            ) : (
+              tendencies.map((row) => (
+                <tr
+                  key={`${row.formation}-${row.playType}`}
+                  className="transition hover:bg-slate-800/40"
+                >
+                  <td className="px-4 py-2.5 font-medium text-slate-100">{row.formation}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
+                      {row.playType}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums text-slate-200">{row.playCount}</td>
+                  <td className="px-4 py-2.5 tabular-nums font-medium text-slate-100">
+                    {row.avgYardsPerPlay.toFixed(2)}
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums text-amber-300">{row.explosivePlays}</td>
+                </tr>
               ))
-          )}
-            </tbody>
-      </table>
+            )}
+          </tbody>
+        </table>
+      </div>
 
       {recentPlays.length > 0 && (
-        <div>
-          <h3>Logged Play Timeline ({recentPlays.length})</h3>
-          <ul style={{ listStyle: "none", padding: 0 }}>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+          <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
+            <h3 className="text-base font-semibold text-white">
+              Logged Play Timeline ({recentPlays.length})
+            </h3>
+          </div>
+          <ul className="divide-y divide-slate-800/80">
             {recentPlays.map((play) => {
               const sec = Math.floor(play.timestampMs / 1000);
               return (
                 <li
                   key={play.eventId}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "0.4rem 0",
-                    borderBottom: "1px solid #eee",
-                  }}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
                 >
-                  <span>
-                    <button type="button" onClick={() => setSeekSeconds(sec)}>
+                  <span className="flex flex-wrap items-center gap-2 text-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setSeekSeconds(sec)}
+                      className="rounded-md border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25"
+                    >
                       Jump to {sec}s
                     </button>{" "}
-                    <strong>
+                    <strong className="font-semibold text-white">
                       Q{play.quarter} ({play.down}&amp;{play.distance})
                     </strong>{" "}
                     — {play.formation} | {play.playType} | {play.yardsGained} yds
-                    {play.isExplosive ? " [Explosive]" : ""}
+                    {play.isExplosive && (
+                      <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
+                        [Explosive]
+                      </span>
+                    )}
                     {play.customTags && Object.keys(play.customTags).length > 0 && (
-                      <span style={{ color: "#555", fontSize: "0.85rem" }}>
-                        {" "}
+                      <span className="text-xs text-slate-400">
                         (
                         {Object.entries(play.customTags)
                           .map(([k, v]) => `${k}: ${v}`)
@@ -390,6 +438,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     type="button"
                     aria-label={`Delete play at ${sec} seconds`}
                     onClick={() => onDeletePlay(play.eventId)}
+                    className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-red-500/50 hover:bg-red-950/60 hover:text-red-200"
                   >
                     Remove
                   </button>
