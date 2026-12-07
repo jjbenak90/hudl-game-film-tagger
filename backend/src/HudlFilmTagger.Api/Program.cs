@@ -8,13 +8,17 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration["MongoDb:ConnectionString"] ?? "mongodb://localhost:27017";
 var databaseName = builder.Configuration["MongoDb:DatabaseName"] ?? "film_tagger";
 var collectionName = builder.Configuration["MongoDb:CollectionName"] ?? "games";
+var teamsCollectionName = builder.Configuration["MongoDb:TeamsCollectionName"] ?? "teams";
 
 builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
 builder.Services.AddSingleton<IMongoDatabase>(sp =>
     sp.GetRequiredService<IMongoClient>().GetDatabase(databaseName));
 builder.Services.AddSingleton<IMongoCollection<GameBreakdown>>(sp =>
     sp.GetRequiredService<IMongoDatabase>().GetCollection<GameBreakdown>(collectionName));
+builder.Services.AddSingleton<IMongoCollection<Team>>(sp =>
+    sp.GetRequiredService<IMongoDatabase>().GetCollection<Team>(teamsCollectionName));
 builder.Services.AddSingleton<GameBreakdownRepository>();
+builder.Services.AddSingleton<TeamRepository>();
 builder.Services.AddHostedService<MongoIndexInitializer>();
 
 builder.Services.AddCors(options =>
@@ -113,6 +117,37 @@ app.MapDelete("/api/games/{gameId}/events/{eventId}", async (
 {
     var deleted = await repo.DeletePlayEventAsync(gameId, eventId, ct);
     return deleted ? Results.NoContent() : Results.NotFound();
+});
+
+app.MapGet("/api/teams", async (TeamRepository repo, CancellationToken ct) =>
+{
+    var teams = await repo.GetTeamsAsync(ct);
+    return Results.Ok(teams);
+});
+
+app.MapPost("/api/teams", async (CreateTeamRequest request, TeamRepository repo, CancellationToken ct) =>
+{
+    var trimmedTeamId = request.TeamId?.Trim() ?? string.Empty;
+    if (string.IsNullOrWhiteSpace(trimmedTeamId))
+    {
+        return Results.BadRequest(new { error = "Team ID is required." });
+    }
+
+    var trimmedName = string.IsNullOrWhiteSpace(request.Name) ? trimmedTeamId : request.Name.Trim();
+    var team = new Team
+    {
+        TeamId = trimmedTeamId,
+        Name = trimmedName,
+        CreatedAt = DateTime.UtcNow
+    };
+
+    var created = await repo.CreateTeamAsync(team, ct);
+    if (!created)
+    {
+        return Results.Conflict(new { error = $"Team '{trimmedTeamId}' already exists." });
+    }
+
+    return Results.Created($"/api/teams/{Uri.EscapeDataString(team.TeamId)}", team);
 });
 
 app.MapGet("/api/teams/{teamId}/tendencies", async (

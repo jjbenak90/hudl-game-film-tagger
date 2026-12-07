@@ -130,6 +130,16 @@ const THIRD_DOWN_TENDENCIES = [
       await route.continue();
     });
 
+    await page.route("**/api/teams", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          json: [{ teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" }],
+        });
+        return;
+      }
+      await route.continue();
+    });
+
     await page.route("**/api/teams/*/tendencies*", async (route) => {
       const url = new URL(route.request().url());
       const down = url.searchParams.get("down");

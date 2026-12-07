@@ -120,4 +120,85 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByRole("cell", { name: "Empty 5-Wide" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "19.00" })).toBeVisible();
   });
+
+  test("filters games by Team dropdown and creates a new team that persists across reload", async ({
+    page,
+  }) => {
+    const initialGames = [
+      ...createDefaultSeededGames(),
+      {
+        id: "67101f40a1b2c3d4e5f60002",
+        teamId: "OMAHA-WESTSIDE-VARSITY",
+        opponent: "Millard South",
+        gameDate: "2026-10-09T19:00:00Z",
+        sport: "Football",
+        filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+        events: [
+          {
+            eventId: "ow-1",
+            timestampMs: 22000,
+            quarter: 1,
+            down: 1,
+            distance: 10,
+            formation: "Pistol Strong",
+            playType: "RUN",
+            yardsGained: 7,
+            isExplosive: false,
+          },
+        ],
+      },
+    ];
+
+    await setupStatefulMockApi(page, {
+      initialGames,
+      initialTeams: [
+        { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+        { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
+      ],
+    });
+    await page.goto("/");
+
+    // Filter games by selecting OMAHA-WESTSIDE-VARSITY in the Team dropdown
+    const teamSelect = page.getByRole("combobox", { name: "Team:" });
+    await teamSelect.selectOption("OMAHA-WESTSIDE-VARSITY");
+
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (1)" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Pistol Strong" })).toBeVisible();
+    await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+    );
+
+    // Add a brand-new team via + New Team
+    const newTeamBtn = page.getByRole("button", { name: "+ New Team" });
+    await expect(newTeamBtn).toHaveAttribute("aria-expanded", "false");
+    await newTeamBtn.click();
+
+    await page.getByRole("textbox", { name: "New Team ID" }).fill("MILLARD-SOUTH-VARSITY");
+    await page.getByRole("textbox", { name: "Team Name (optional)" }).fill("Millard South Varsity");
+    await page.getByRole("button", { name: "Create Team" }).click();
+
+    // New team is selected with its own empty state
+    await expect(teamSelect).toHaveValue("MILLARD-SOUTH-VARSITY");
+    await expect(page.getByText("No games found for MILLARD-SOUTH-VARSITY")).toBeVisible();
+
+    // Reload and verify the new team persisted in the Team dropdown
+    await page.reload();
+    await expect(
+      page.getByRole("combobox", { name: "Team:" }).locator("option[value='MILLARD-SOUTH-VARSITY']")
+    ).toHaveCount(1);
+
+    // Select the new team, open + New Game -> Team ID is pre-filled, create its first game
+    await page.getByRole("combobox", { name: "Team:" }).selectOption("MILLARD-SOUTH-VARSITY");
+    await page.getByRole("button", { name: "+ New Game" }).click();
+    await expect(page.getByRole("textbox", { name: "Team ID" })).toHaveValue(
+      "MILLARD-SOUTH-VARSITY"
+    );
+    await page.getByRole("textbox", { name: "Opponent" }).fill("Elkhorn South");
+    await page.getByRole("button", { name: "Create Game" }).click();
+
+    await expect(
+      page.getByText(/MILLARD-SOUTH-VARSITY vs\. Elkhorn South.*Live MongoDB API/)
+    ).toBeVisible();
+  });
 });

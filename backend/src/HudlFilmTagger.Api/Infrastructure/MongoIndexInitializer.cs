@@ -4,7 +4,9 @@ using Microsoft.Extensions.Hosting;
 
 namespace HudlFilmTagger.Api.Infrastructure;
 
-public sealed class MongoIndexInitializer(IMongoCollection<GameBreakdown> games) : IHostedService
+public sealed class MongoIndexInitializer(
+    IMongoCollection<GameBreakdown> games,
+    IMongoCollection<Team>? teams = null) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
     {
@@ -17,6 +19,16 @@ public sealed class MongoIndexInitializer(IMongoCollection<GameBreakdown> games)
         );
 
         await games.Indexes.CreateOneAsync(compoundIndex, cancellationToken: ct);
+
+        if (teams is not null)
+        {
+            var uniqueTeamIdIndex = new CreateIndexModel<Team>(
+                Builders<Team>.IndexKeys.Ascending(t => t.TeamId),
+                new CreateIndexOptions { Name = "ux_teams_teamId", Unique = true }
+            );
+
+            await teams.Indexes.CreateOneAsync(uniqueTeamIdIndex, cancellationToken: ct);
+        }
     }
 
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;

@@ -236,6 +236,42 @@ public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, missingGamePatch.StatusCode);
     }
 
+    [Fact]
+    public async Task TeamsEndpoints_CreateListDeduplicateAndMergeGameTeams()
+    {
+        var blankCreate = await _client.PostAsJsonAsync("/api/teams", new CreateTeamRequest("   ", "Blank"));
+        Assert.Equal(HttpStatusCode.BadRequest, blankCreate.StatusCode);
+
+        var createResponse = await _client.PostAsJsonAsync(
+            "/api/teams",
+            new CreateTeamRequest("MILLARD-SOUTH-VARSITY", "Millard South Varsity"));
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var createdTeam = await createResponse.Content.ReadFromJsonAsync<Team>();
+        Assert.NotNull(createdTeam);
+        Assert.Equal("MILLARD-SOUTH-VARSITY", createdTeam.TeamId);
+        Assert.Equal("Millard South Varsity", createdTeam.Name);
+
+        // Duplicate (case-insensitive) returns 409 Conflict
+        var duplicateResponse = await _client.PostAsJsonAsync(
+            "/api/teams",
+            new CreateTeamRequest("millard-south-varsity", "Duplicate"));
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+
+        // A team present only on a game document is automatically included in GET /api/teams
+        var gameCreate = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "BELLEVUE-WEST-VARSITY",
+            Opponent = "Papillion-La Vista",
+            GameDate = new DateTime(2026, 10, 16, 19, 0, 0, DateTimeKind.Utc)
+        });
+        Assert.Equal(HttpStatusCode.Created, gameCreate.StatusCode);
+
+        var teams = await _client.GetFromJsonAsync<List<Team>>("/api/teams");
+        Assert.NotNull(teams);
+        Assert.Equal(["BELLEVUE-WEST-VARSITY", "MILLARD-SOUTH-VARSITY"], teams.Select(t => t.TeamId).ToList());
+        Assert.Equal("Millard South Varsity", teams.Single(t => t.TeamId == "MILLARD-SOUTH-VARSITY").Name);
+    }
+
     private sealed record HealthResponse(string Status);
     private sealed record UpdateFilmUrlResponse(string GameId, string? FilmUrl);
 }

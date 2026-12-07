@@ -3,9 +3,11 @@ import {
   API_BASE_URL,
   appendPlayEvent,
   createGame,
+  createTeam,
   deletePlayEvent,
   getTeamTendencies,
   listGames,
+  listTeams,
   updateGameFilmUrl,
 } from "./filmTaggerApi";
 
@@ -164,6 +166,45 @@ describe("filmTaggerApi", () => {
       expect.objectContaining({
         method: "PATCH",
         body: JSON.stringify({ filmUrl: "XQidK23zSPU" }),
+      })
+    );
+  });
+
+  it("listTeams and createTeam interact with /api/teams", async () => {
+    const team = {
+      id: "67101f40a1b2c3d4e5f60099",
+      teamId: "MILLARD-SOUTH-VARSITY",
+      name: "Millard South Varsity",
+    };
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(mockJsonResponse([team]))
+      .mockResolvedValueOnce(mockJsonResponse(team, { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const controller = new AbortController();
+    const listed = await listTeams(controller.signal);
+    expect(listed).toEqual([team]);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${API_BASE_URL}/api/teams`,
+      expect.objectContaining({ signal: controller.signal })
+    );
+
+    const created = await createTeam({
+      teamId: "MILLARD-SOUTH-VARSITY",
+      name: "Millard South Varsity",
+    });
+    expect(created).toEqual(team);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${API_BASE_URL}/api/teams`,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          teamId: "MILLARD-SOUTH-VARSITY",
+          name: "Millard South Varsity",
+        }),
       })
     );
   });

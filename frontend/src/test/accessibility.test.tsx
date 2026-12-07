@@ -17,6 +17,9 @@ vi.mock("../api/filmTaggerApi", async (importOriginal) => {
     ...actual,
     listGames: vi.fn(),
     createGame: vi.fn(),
+    listTeams: vi.fn(),
+    createTeam: vi.fn(),
+    updateGameFilmUrl: vi.fn(),
     appendPlayEvent: vi.fn(),
     deletePlayEvent: vi.fn(),
     getTeamTendencies: vi.fn(),
@@ -92,6 +95,9 @@ const SEEDED_TENDENCIES: FormationTendency[] = [
 describe("WCAG 2.2 Level A & AA automated axe-core checks", () => {
   beforeEach(() => {
     vi.mocked(api.listGames).mockResolvedValue([SEEDED_GAME]);
+    vi.mocked(api.listTeams).mockResolvedValue([
+      { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+    ]);
     vi.mocked(api.getTeamTendencies).mockResolvedValue(SEEDED_TENDENCIES);
   });
 
@@ -116,6 +122,18 @@ describe("WCAG 2.2 Level A & AA automated axe-core checks", () => {
     expect(results.violations).toEqual([]);
   });
 
+  it("has zero axe WCAG A/AA violations with the + New Team form expanded", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
+
+    await user.click(await screen.findByRole("button", { name: "+ New Team" }));
+    await screen.findByRole("textbox", { name: "New Team ID" });
+
+    const results = await axe.run(container, WCAG_AA_RUN_OPTIONS);
+    expect(results.violations).toEqual([]);
+  });
+
   it("has zero axe WCAG A/AA violations in the API error alert state", async () => {
     vi.mocked(api.listGames).mockRejectedValueOnce(new Error("API unavailable"));
 
@@ -128,6 +146,7 @@ describe("WCAG 2.2 Level A & AA automated axe-core checks", () => {
 
   it("has zero axe WCAG A/AA violations in the empty-games state", async () => {
     vi.mocked(api.listGames).mockResolvedValueOnce([]);
+    vi.mocked(api.listTeams).mockResolvedValueOnce([]);
 
     const { container } = render(<App />);
     await screen.findByText("No games found in MongoDB");

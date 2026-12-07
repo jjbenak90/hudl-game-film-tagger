@@ -12,6 +12,8 @@ vi.mock("./api/filmTaggerApi", async (importOriginal) => {
     ...actual,
     listGames: vi.fn(),
     createGame: vi.fn(),
+    listTeams: vi.fn(),
+    createTeam: vi.fn(),
     updateGameFilmUrl: vi.fn(),
     appendPlayEvent: vi.fn(),
     deletePlayEvent: vi.fn(),
@@ -73,6 +75,9 @@ const ALL_TENDENCIES: FormationTendency[] = [
 describe("App (live API integration)", () => {
   beforeEach(() => {
     vi.mocked(api.listGames).mockResolvedValue([SEEDED_GAME]);
+    vi.mocked(api.listTeams).mockResolvedValue([
+      { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+    ]);
     vi.mocked(api.getTeamTendencies).mockResolvedValue(ALL_TENDENCIES);
   });
 
@@ -230,6 +235,7 @@ describe("App (live API integration)", () => {
 
   it("shows empty-state guidance when no games exist", async () => {
     vi.mocked(api.listGames).mockResolvedValueOnce([]);
+    vi.mocked(api.listTeams).mockResolvedValueOnce([]);
 
     const { container } = render(<App />);
 
@@ -237,6 +243,7 @@ describe("App (live API integration)", () => {
     expect(
       await screen.findByText(/No games are currently stored\./)
     ).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Team:" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Game:" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Game Film Play Breakdown" })
@@ -434,6 +441,86 @@ describe("App (live API integration)", () => {
         expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
           "src",
           "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+        );
+      });
+
+      it("filters games via the Team dropdown and creates a new team with inline duplicate validation", async () => {
+        const user = userEvent.setup();
+        const westsideGame: GameBreakdown = {
+          id: "67101f40a1b2c3d4e5f60003",
+          teamId: "OMAHA-WESTSIDE-VARSITY",
+          opponent: "Millard South",
+          gameDate: "2026-10-09T19:00:00Z",
+          sport: "Football",
+          filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+          events: [],
+        };
+        vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, westsideGame]);
+        vi.mocked(api.listTeams).mockResolvedValueOnce([
+          { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+          { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
+        ]);
+
+        render(<App />);
+
+        const teamSelect = await screen.findByRole("combobox", { name: "Team:" });
+        expect(teamSelect).toHaveValue("ALL");
+
+        // Filter to OMAHA-WESTSIDE-VARSITY -> Game dropdown shows only Westside's game
+        await user.selectOptions(teamSelect, "OMAHA-WESTSIDE-VARSITY");
+        const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+        expect(gameSelect).toHaveValue(westsideGame.id);
+        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+          "src",
+          "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+        );
+
+        // Toggle + New Team form and verify duplicate team inline error
+        const newTeamToggle = await screen.findByRole("button", { name: "+ New Team" });
+        expect(newTeamToggle).toHaveAttribute("aria-expanded", "false");
+        expect(newTeamToggle).toHaveAttribute("aria-controls", "new-team-form");
+        await user.click(newTeamToggle);
+
+        const newTeamIdInput = await screen.findByRole("textbox", { name: "New Team ID" });
+        const newTeamNameInput = await screen.findByRole("textbox", {
+          name: "Team Name (optional)",
+        });
+        await user.type(newTeamIdInput, "OMAHA-WESTSIDE-VARSITY");
+        await user.click(await screen.findByRole("button", { name: "Create Team" }));
+
+        expect(newTeamIdInput).toHaveAttribute("aria-invalid", "true");
+        expect(newTeamIdInput).toHaveAccessibleDescription(
+          "Team 'OMAHA-WESTSIDE-VARSITY' already exists."
+        );
+        expect(api.createTeam).not.toHaveBeenCalled();
+
+        // Create a brand-new team -> selects it, shows team empty state, and pre-fills + New Game
+        vi.mocked(api.createTeam).mockResolvedValueOnce({
+          id: "67101f40a1b2c3d4e5f60077",
+          teamId: "MILLARD-SOUTH-VARSITY",
+          name: "Millard South Varsity",
+        });
+
+        await user.clear(newTeamIdInput);
+        await user.type(newTeamIdInput, "MILLARD-SOUTH-VARSITY");
+        await user.type(newTeamNameInput, "Millard South Varsity");
+        await user.click(await screen.findByRole("button", { name: "Create Team" }));
+
+        await waitFor(() => {
+          expect(api.createTeam).toHaveBeenCalledWith({
+            teamId: "MILLARD-SOUTH-VARSITY",
+            name: "Millard South Varsity",
+          });
+        });
+
+        expect(await screen.findByRole("combobox", { name: "Team:" })).toHaveValue(
+          "MILLARD-SOUTH-VARSITY"
+        );
+        expect(await screen.findByText("No games found for MILLARD-SOUTH-VARSITY")).toBeInTheDocument();
+
+        await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+        expect(await screen.findByRole("textbox", { name: "Team ID" })).toHaveValue(
+          "MILLARD-SOUTH-VARSITY"
         );
       });
     });

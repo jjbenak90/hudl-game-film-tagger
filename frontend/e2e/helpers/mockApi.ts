@@ -23,10 +23,19 @@ export interface MockGame {
   events: MockPlayEvent[];
 }
 
+export interface MockTeam {
+  id?: string | null;
+  teamId: string;
+  name: string;
+  createdAt?: string;
+}
+
 export interface MockApiOptions {
   initialGames?: MockGame[];
+  initialTeams?: MockTeam[];
   failGetGames?: boolean;
   failNextCreateGame?: number;
+  failNextCreateTeam?: number;
   failNextUpdateFilm?: number;
   failNextPostEvent?: number;
   failNextDeleteEvent?: number;
@@ -172,8 +181,10 @@ function computeTendencies(games: MockGame[], teamId: string, down?: number) {
 export async function setupStatefulMockApi(page: Page, options: MockApiOptions = {}) {
   const state: {
     games: MockGame[];
+    teams: MockTeam[];
     failGetGames: boolean;
     failNextCreateGame: number;
+    failNextCreateTeam: number;
     failNextUpdateFilm: number;
     failNextPostEvent: number;
     failNextDeleteEvent: number;
@@ -181,11 +192,14 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     failTendencies: boolean;
     postEventDelayMs: number;
     nextGameSeq: number;
+    nextTeamSeq: number;
     nextEventSeq: number;
   } = {
     games: structuredClone(options.initialGames ?? createDefaultSeededGames()),
+    teams: structuredClone(options.initialTeams ?? []),
     failGetGames: options.failGetGames ?? false,
     failNextCreateGame: options.failNextCreateGame ?? 0,
+    failNextCreateTeam: options.failNextCreateTeam ?? 0,
     failNextUpdateFilm: options.failNextUpdateFilm ?? 0,
     failNextPostEvent: options.failNextPostEvent ?? 0,
     failNextDeleteEvent: options.failNextDeleteEvent ?? 0,
@@ -193,8 +207,67 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     failTendencies: options.failTendencies ?? false,
     postEventDelayMs: options.postEventDelayMs ?? 0,
     nextGameSeq: 10,
+    nextTeamSeq: 50,
     nextEventSeq: 100,
   };
+
+  function mergedTeams(): MockTeam[] {
+    const byId = new Map<string, MockTeam>();
+    for (const t of state.teams) {
+      byId.set(t.teamId.toLowerCase(), t);
+    }
+    for (const g of state.games) {
+      const key = g.teamId.toLowerCase();
+      if (!byId.has(key)) {
+        byId.set(key, { teamId: g.teamId, name: g.teamId });
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => a.teamId.localeCompare(b.teamId));
+  }
+
+  await page.route("**/api/teams", async (route) => {
+    const method = route.request().method();
+    if (method === "GET") {
+      await route.fulfill({ json: mergedTeams() });
+      return;
+    }
+
+    if (method === "POST") {
+      if (state.failNextCreateTeam > 0) {
+        state.failNextCreateTeam -= 1;
+        await route.fulfill({ status: 500, body: "Failed to persist team" });
+        return;
+      }
+
+      const body = route.request().postDataJSON() as { teamId?: string; name?: string };
+      const trimmedId = body.teamId?.trim() ?? "";
+      if (!trimmedId) {
+        await route.fulfill({ status: 400, json: { error: "Team ID is required." } });
+        return;
+      }
+
+      if (mergedTeams().some((t) => t.teamId.toLowerCase() === trimmedId.toLowerCase())) {
+        await route.fulfill({
+          status: 409,
+          json: { error: `Team '${trimmedId}' already exists.` },
+        });
+        return;
+      }
+
+      state.nextTeamSeq += 1;
+      const created: MockTeam = {
+        id: `67101f40a1b2c3d4e5f600${state.nextTeamSeq}`,
+        teamId: trimmedId,
+        name: body.name?.trim() || trimmedId,
+        createdAt: new Date().toISOString(),
+      };
+      state.teams.push(created);
+      await route.fulfill({ status: 201, json: created });
+      return;
+    }
+
+    await route.continue();
+  });
 
   await page.route("**/api/games", async (route) => {
     const method = route.request().method();

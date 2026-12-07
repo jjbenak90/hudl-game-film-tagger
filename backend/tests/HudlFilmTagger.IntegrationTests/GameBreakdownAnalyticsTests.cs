@@ -11,6 +11,7 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
 {
     private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7.0").Build();
     private IMongoCollection<GameBreakdown> _collection = null!;
+    private IMongoCollection<Team> _teamsCollection = null!;
     private GameBreakdownRepository _repo = null!;
 
     public async Task InitializeAsync()
@@ -19,9 +20,10 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         var client = new MongoClient(_mongo.GetConnectionString());
         var db = client.GetDatabase("film_tagger_test");
         _collection = db.GetCollection<GameBreakdown>("games");
+        _teamsCollection = db.GetCollection<Team>("teams");
         _repo = new GameBreakdownRepository(_collection);
 
-        var indexer = new MongoIndexInitializer(_collection);
+        var indexer = new MongoIndexInitializer(_collection, _teamsCollection);
         await indexer.StartAsync(CancellationToken.None);
     }
 
@@ -34,6 +36,12 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         var indexes = await cursor.ToListAsync();
 
         Assert.Contains(indexes, idx => idx["name"].AsString == "ix_team_date_playtype");
+
+        using var teamCursor = await _teamsCollection.Indexes.ListAsync();
+        var teamIndexes = await teamCursor.ToListAsync();
+
+        var uniqueTeamIndex = Assert.Single(teamIndexes, idx => idx["name"].AsString == "ux_teams_teamId");
+        Assert.True(uniqueTeamIndex["unique"].AsBoolean);
     }
 
     [Fact]

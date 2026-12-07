@@ -23,6 +23,18 @@ export interface UpdateFilmUrlResponse {
   filmUrl: string | null;
 }
 
+export interface Team {
+  id?: string | null;
+  teamId: string;
+  name: string;
+  createdAt?: string;
+}
+
+export interface CreateTeamRequest {
+  teamId: string;
+  name?: string;
+}
+
 export type CreatePlayEventRequest = Omit<LoggedPlay, "eventId">;
 
 export const API_BASE_URL = (
@@ -95,6 +107,17 @@ export async function deletePlayEvent(gameId: string, eventId: string): Promise<
       `API ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`
     );
   }
+}
+
+export function listTeams(signal?: AbortSignal): Promise<Team[]> {
+  return requestJson<Team[]>("/api/teams", { signal });
+}
+
+export function createTeam(payload: CreateTeamRequest): Promise<Team> {
+  return requestJson<Team>("/api/teams", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export function getTeamTendencies(
