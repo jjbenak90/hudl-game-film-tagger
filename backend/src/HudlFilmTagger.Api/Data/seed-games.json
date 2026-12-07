@@ -1,0 +1,73 @@
+[
+  {
+    "_id": { "$oid": "67101f40a1b2c3d4e5f60001" },
+    "teamId": "LINCOLN-NORTH-VARSITY",
+    "opponent": "Omaha Westside",
+    "gameDate": { "$date": "2026-10-16T19:00:00Z" },
+    "sport": "Football",
+    "events": [
+      {
+        "eventId": "seed-1",
+        "timestampMs": 14000,
+        "quarter": 1,
+        "down": 1,
+        "distance": 10,
+        "formation": "I-Form Right",
+        "playType": "RUN",
+        "yardsGained": 6,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "21"
+        }
+      },
+      {
+        "eventId": "seed-2",
+        "timestampMs": 49000,
+        "quarter": 1,
+        "down": 2,
+        "distance": 4,
+        "formation": "Trips Right",
+        "playType": "PASS",
+        "yardsGained": 22,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "RIGHT",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 3"
+        }
+      },
+      {
+        "eventId": "seed-3",
+        "timestampMs": 92000,
+        "quarter": 2,
+        "down": 3,
+        "distance": 6,
+        "formation": "Trips Right",
+        "playType": "PASS",
+        "yardsGained": 16,
+        "isExplosive": true,
+        "customTags": {
+          "hashMark": "MIDDLE",
+          "personnelPackage": "11",
+          "coverageShell": "Cover 2"
+        }
+      },
+      {
+        "eventId": "seed-4",
+        "timestampMs": 145000,
+        "quarter": 2,
+        "down": 1,
+        "distance": 10,
+        "formation": "Spread Doubles",
+        "playType": "PLAY_ACTION",
+        "yardsGained": 11,
+        "isExplosive": false,
+        "customTags": {
+          "hashMark": "LEFT",
+          "personnelPackage": "11"
+        }
+      }
+    ]
+  }
+]

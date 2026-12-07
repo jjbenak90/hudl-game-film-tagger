@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HudlFilmTagger.Api/HudlFilmTagger.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HudlFilmTagger.IntegrationTests/HudlFilmTagger.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
