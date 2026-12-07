@@ -193,7 +193,14 @@ export function App() {
   );
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-orange-500 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950 focus:outline-2 focus:outline-offset-2 focus:outline-orange-400"
+      >
+        Skip to main content
+      </a>
+
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
           <div className="flex items-center gap-2.5">
@@ -265,6 +272,7 @@ export function App() {
         </div>
       </header>
 
+      <main id="main-content" tabIndex={-1}>
       {errorMessage && (
         <div
           role="alert"
@@ -356,7 +364,8 @@ export function App() {
           </div>
         )
       )}
-    </main>
+      </main>
+    </div>
   );
 }
 

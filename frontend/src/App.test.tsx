@@ -231,4 +231,16 @@ describe("App (live API integration)", () => {
     ).not.toBeInTheDocument();
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
+
+  it("exposes top-level banner and main landmarks with a skip-to-main-content link (WCAG 1.3.1, 2.4.1)", async () => {
+    render(<App />);
+
+    const skipLink = await screen.findByRole("link", { name: "Skip to main content" });
+    const banner = await screen.findByRole("banner");
+    const main = await screen.findByRole("main");
+
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(main).not.toContainElement(banner);
+  });
 });
