@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export interface FormationTendency {
   formation: string;
@@ -78,6 +78,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   const [yardsGained, setYardsGained] = useState(0);
   const [announcement, setAnnouncement] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const playTypeSelectRef = useRef<HTMLSelectElement | null>(null);
 
   useEffect(() => {
     const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
@@ -86,28 +87,17 @@ export const FilmTimelineTagger: React.FC<Props> = ({
       KeyA: { value: "PLAY_ACTION", label: "Play Action" },
     };
 
-    const isEditableTarget = (target: EventTarget | null): boolean => {
-      if (!(target instanceof HTMLElement)) return false;
-      if (target.isContentEditable) return true;
-      const tag = target.tagName;
-      if (tag === "TEXTAREA") return true;
-      if (tag === "INPUT") {
-        const type = (target as HTMLInputElement).type.toLowerCase();
-        return !["button", "submit", "reset", "checkbox", "radio"].includes(type);
-      }
-      return false;
-    };
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey) return;
 
       const match = HOTKEY_MAP[e.code];
       if (!match) return;
 
-      const isPlainShortcut = !e.altKey && !e.shiftKey && !isEditableTarget(e.target);
+      const isFocusedSingleKey =
+        !e.altKey && !e.shiftKey && e.target === playTypeSelectRef.current;
       const isAltShortcut = e.altKey;
 
-      if (!isPlainShortcut && !isAltShortcut) return;
+      if (!isFocusedSingleKey && !isAltShortcut) return;
 
       e.preventDefault();
       setPlayType(match.value);
@@ -163,10 +153,15 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           Game Film Play Breakdown
         </h2>
         <span className="text-xs text-slate-400">
-          Hotkeys: <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">R</kbd>{" "}
-          Run · <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">P</kbd>{" "}
-          Pass · <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">A</kbd>{" "}
-          Play Action
+          Hotkeys:{" "}
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+            Alt+Shift+R/P/A
+          </kbd>{" "}
+          (or{" "}
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">R</kbd>/
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">P</kbd>/
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">A</kbd> when
+          Play Type is focused)
         </span>
       </div>
 
@@ -287,12 +282,13 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           <div>
             <label
               htmlFor="playtype-select"
-              title="Press R (Run), P (Pass), or A (Play Action) outside text inputs, or Alt+Shift+R/P/A anywhere"
+              title="Press R (Run), P (Pass), or A (Play Action) while focused here, or Alt+Shift+R/P/A anywhere"
               className={fieldLabelClass}
             >
               Play Type (R / P / A)
             </label>
             <select
+              ref={playTypeSelectRef}
               id="playtype-select"
               value={playType}
               onChange={(e) => setPlayType(e.target.value)}
