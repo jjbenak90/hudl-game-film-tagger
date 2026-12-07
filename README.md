@@ -1,1 +1,237 @@
-# hudl-game-film-tagger
+# Hudl Game Film Tagger
+
+> [!WARNING]
+> **Under Construction:** This application is still under active development. Features, API contracts, and data schemas may change.
+
+A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **54 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
+
+> [!NOTE]
+> This application was created with the help of AI.
+
+---
+
+## Key Features & Workflows
+
+- **Game Breakdown Management**: Create games (`+ New Game`), switch across teams/games via the header selector, and handle empty-database onboarding cleanly.
+- **YouTube Film Player & Seeking**: Privacy-enhanced `youtube-nocookie.com` embeds supporting `watch?v=`, `youtu.be/`, `/embed/`, `/shorts/`, and raw 11-character video IDs with strict validation, inline error feedback, and one-click **Jump to Xs** playback seeking.
+- **Play Tagging & Explosive Play Detection**: Tag timestamp, quarter, down, distance, formation, play type (`RUN`, `PASS`, `PLAY_ACTION`), and yards gained. Plays of `15+` yards are automatically flagged `[Explosive]`, and polymorphic `customTags` (`hashMark`, `personnelPackage`, `coverageShell`) render inline on the timeline.
+- **MongoDB Tendency Aggregation**: Server-side `$match` → `$unwind` → `$group` → `$project` → `$sort` pipeline computes play count, average yards per play, and explosive plays per `(Formation, PlayType)` with live down filtering (`All Downs`, `1st`–`4th`), backed by compound index `ix_team_date_playtype`.
+- **WCAG 2.2 Level AA Accessibility**: Focus-scoped single-key shortcuts (`R`/`P`/`A`) + global `Alt+Shift+R/P/A`, first-Tab `"Skip to main content"` link, distinct `banner` / `main` / `region` landmarks, keyboard-scrollable tendencies table (`tabIndex={0}`), verified `>= 4.5:1` text and `>= 3.0:1` border/focus contrast, Label in Name (`Delete`), `>= 24×24px` target sizes, and zero horizontal overflow down to `320px`.
+
+---
+
+## Quickstart: Run the App with Real Data (Docker)
+
+### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running)
+- *(For local non-Docker dev & running test suites)* [.NET 10 SDK](https://dotnet.microsoft.com/) and [Node.js 22+](https://nodejs.org/)
+
+### 1. Launch the Full Stack
+From the repository root:
+
+```powershell
+docker compose up -d --build
+```
+
+This starts three containers in dependency order with health checks:
+
+| Service | Container | URL / Port | Role |
+|---|---|---|---|
+| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 (`film_tagger.games`), auto-seeded on first boot via `seed-mongo.js` + `seed-games.json` |
+| `api` | `hudl-film-api` | `http://localhost:8080` | .NET 10 minimal Web API (`/health` pings MongoDB; creates `ix_team_date_playtype` index on startup) |
+| `web` | `hudl-film-ui` | `http://localhost:5173` | Nginx serving the production React + Tailwind bundle wired to `http://localhost:8080` |
+
+Verify all containers are healthy:
+
+```powershell
+docker compose ps
+Invoke-RestMethod http://localhost:8080/health
+```
+
+### 2. Use the App with Real Seeded & Custom Data
+1. Open **http://localhost:5173** in your browser.
+2. On first launch, MongoDB is pre-seeded from [`backend/src/HudlFilmTagger.Api/Data/seed-games.json`](backend/src/HudlFilmTagger.Api/Data/seed-games.json) with **Lincoln North Varsity vs. Omaha Westside (Oct 16, 2026)** (`4` play events with `customTags` and `3` aggregated tendency rows).
+3. **Add your own real game**: Click **`+ New Game`**, enter your Team ID, Opponent, and Game Date, and click **`Create Game`**. It saves directly to MongoDB and selects the new game.
+4. **Load real game film**: Paste any YouTube URL (e.g., `https://www.youtube.com/watch?v=...` or `https://youtu.be/...`) into **YouTube Film URL** and click **`Load Film`**.
+5. **Tag plays & analyze tendencies**: Enter play details (or use `Alt+Shift+R/P/A` to switch Run / Pass / Play Action), click **`Log Play Tag`**, filter tendencies by down (`1st`–`4th`), click **`Jump to Xs`** to seek the video, and refresh the page to confirm persistence in MongoDB.
+
+### 3. Inspect Real Data in MongoDB or Reset Seed Data
+Query live documents in MongoDB directly:
+
+```powershell
+docker exec hudl-film-mongo mongosh --quiet --eval "db.getSiblingDB('film_tagger').games.find().pretty()"
+```
+
+Stop containers (preserving your MongoDB volume):
+
+```powershell
+docker compose down
+```
+
+Wipe the MongoDB volume and re-seed fresh from `seed-games.json`:
+
+```powershell
+docker compose down -v
+docker compose up -d --build
+```
+
+---
+
+## Developing with Docker
+
+### Option A: Rebuild Only What Changed (Full Docker)
+When iterating inside containers without restarting MongoDB:
+
+```powershell
+# Rebuild & restart just the frontend UI container
+docker compose up -d --build web
+
+# Rebuild & restart just the .NET API container
+docker compose up -d --build api
+
+# Stream logs
+docker compose logs -f api web
+```
+
+### Option B: Hybrid Local Dev (MongoDB in Docker + Live Reload API & Vite HMR)
+For the fastest edit-refresh loop while using real MongoDB persistence:
+
+1. Start only MongoDB in Docker:
+   ```powershell
+   docker compose up -d mongodb
+   ```
+2. Run the .NET 10 API locally with hot reload on port `8080` (connects to `mongodb://localhost:27017` via `appsettings.json`):
+   ```powershell
+   dotnet watch --project backend/src/HudlFilmTagger.Api run --urls http://localhost:8080
+   ```
+3. Run the Vite dev server locally with HMR on port `5173` (defaults `VITE_API_BASE_URL` to `http://localhost:8080`):
+   ```powershell
+   npm --prefix frontend run dev
+   ```
+   *(Make sure the Docker `api` and `web` containers are stopped first with `docker compose stop api web` so ports `8080` and `5173` are free.)*
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Scope | Action |
+|---|---|---|
+| `Tab` (from top of page) | Global | Reveals **Skip to main content** link (`Enter` focuses `#main-content`) |
+| `Alt+Shift+R` | Global (works inside inputs) | Set Play Type to **Run** |
+| `Alt+Shift+P` | Global (works inside inputs) | Set Play Type to **Pass** |
+| `Alt+Shift+A` | Global (works inside inputs) | Set Play Type to **Play Action** |
+| `R` / `P` / `A` | Focused on **Play Type** select only (WCAG 2.1.4) | Set Play Type to **Run** / **Pass** / **Play Action** |
+
+---
+
+## REST API Reference (`http://localhost:8080`)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Pings MongoDB (`200 OK` `{ "status": "healthy" }` or `503 Service Unavailable`) |
+| `GET` | `/api/games?teamId={id}` | Lists all games ordered by `gameDate` descending (optional `teamId` filter) |
+| `GET` | `/api/games/{gameId}` | Fetches a single game breakdown (`404` for missing or invalid `ObjectId`) |
+| `POST` | `/api/games` | Creates a new `GameBreakdown` (`201 Created` with `Location` header) |
+| `POST` | `/api/games/{gameId}/events` | Appends a `PlayEvent`, auto-generates `eventId` if empty, and flags `isExplosive` when `yardsGained >= 15` (`201 Created`) |
+| `DELETE` | `/api/games/{gameId}/events/{eventId}` | Removes a play event from a game (`204 No Content` or `404 Not Found`) |
+| `GET` | `/api/teams/{teamId}/tendencies?down={1-4}` | Runs MongoDB aggregation pipeline grouped by `(formation, playType)`, sorted by `playCount` descending |
+
+---
+
+## Test Suite Inventory (54 Automated Tests)
+
+### 1. Backend Integration Tests — **8 tests** (xUnit + `Testcontainers.MongoDb` + `WebApplicationFactory`)
+Requires Docker running (spins up an ephemeral `mongo:7.0` container automatically; never touches your local `hudl-film-mongo` database).
+
+```powershell
+dotnet test backend/HudlFilmTagger.slnx
+```
+
+| File | Tests | What It Covers |
+|---|---|---|
+| [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) | 5 | Compound index creation (`ix_team_date_playtype`), 3rd-down filtered aggregation, unfiltered aggregation ordering & empty downs, `GetGamesAsync` team filtering & descending date order, `GetGameByIdAsync` / `AppendPlayEventAsync` / `DeletePlayEventAsync` with `customTags` and malformed `ObjectId` guards |
+| [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs) | 3 | `GET /health`, full HTTP CRUD + tendencies lifecycle (`POST /api/games`, `GET`, `POST /events` with auto `eventId` & `isExplosive`, `?down=3`/`?down=4`, `DELETE` `204`/`404`, direct Testcontainer DB verification), and CORS header for `http://localhost:5173` |
+
+### 2. Frontend Unit, Component & Accessibility Tests — **27 tests** (Vitest + Testing Library + `axe-core`)
+Runs fast offline in `jsdom` (no Docker needed).
+
+```powershell
+npm --prefix frontend run test
+npm --prefix frontend run test:watch   # Watch mode
+npm --prefix frontend run lint         # ESLint (React 19 hooks + TypeScript)
+npm --prefix frontend run build        # tsc -b + Vite production bundle
+```
+
+| File | Tests | What It Covers |
+|---|---|---|
+| [`frontend/src/api/filmTaggerApi.test.ts`](frontend/src/api/filmTaggerApi.test.ts) | 6 | `listGames`, `createGame`, `appendPlayEvent`, `deletePlayEvent` (`204`/`404`/500), `getTeamTendencies` URL encoding & query params, `AbortSignal`, and HTTP error formatting |
+| [`frontend/src/App.test.tsx`](frontend/src/App.test.tsx) | 8 | Live API loading, down filtering, error alert + `Retry` recovery, `+ New Game` creation/toggle + `aria-expanded`/`aria-controls`, tagging & deleting plays, empty-games state, top-level `banner`/`main`/`region` landmarks + first-Tab skip link, zero inline styles, and WCAG AA contrast/focus/reflow/target-size classes |
+| [`frontend/src/components/FilmTimelineTagger.test.tsx`](frontend/src/components/FilmTimelineTagger.test.tsx) | 6 | Focus-scoped `R/P/A` + global `Alt+Shift+R/P/A` (WCAG 2.1.4) without hijacking typing or `Ctrl`/`Meta` shortcuts, all 4 YouTube URL formats + raw ID + inline `aria-invalid`/`aria-describedby` validation, form submission (`timestampMs`, `isExplosive`, `"Saving..."` disabled state, error status), `customTags`, timestamp jumping, `aria-busy`, Label in Name (`Delete`), zero inline styles, and target-size/focus classes |
+| [`frontend/src/test/accessibility.test.tsx`](frontend/src/test/accessibility.test.tsx) | 5 | Automated `axe-core` WCAG 2.0/2.1/2.2 Level A & AA scans (0 violations) across loaded App, expanded `+ New Game`, API error alert, empty-games state, and invalid YouTube URL + updating tendencies |
+| [`frontend/src/styles/wcagContrast.test.ts`](frontend/src/styles/wcagContrast.test.ts) | 2 | Exact OKLCH → linear sRGB WCAG 2.1 relative luminance calculations asserting `>= 4.5:1` for all 14 text pairs (SC 1.4.3) and `>= 3.0:1` for all 7 UI border/focus pairs (SC 1.4.11 & 2.4.7) |
+
+### 3. Frontend E2E Tests — **19 tests** (Playwright in Real Chromium)
+Automatically starts Vite on `127.0.0.1:4173` and uses a stateful in-memory API route mock (no Docker needed).
+
+```powershell
+# Run all 19 E2E tests headless
+npm --prefix frontend run test:e2e
+
+# Launch Playwright's interactive visual Test Explorer UI
+npm --prefix frontend run test:e2e -- --ui
+
+# Watch Chrome run visibly (headed) or run a single spec
+npm --prefix frontend run test:e2e -- --headed
+npm --prefix frontend run test:e2e -- e2e/mobile-responsiveness.spec.ts
+```
+
+| File | Tests | What It Covers |
+|---|---|---|
+| [`frontend/e2e/game-management.spec.ts`](frontend/e2e/game-management.spec.ts) | 2 | Multi-game switching across teams, `+ New Game` creation + reload persistence, and empty-database bootstrapping into first play tag |
+| [`frontend/e2e/film-tagging-and-tendencies.spec.ts`](frontend/e2e/film-tagging-and-tendencies.spec.ts) | 2 | Non-explosive (`14 yds`) vs. explosive (`15 yds`) tagging, `"Saving..."` disabled state, `customTags`, reload persistence, 4th-down filtering, deletion, all YouTube URL formats + inline error recovery, and **Jump to Xs** iframe seeking |
+| [`frontend/e2e/keyboard-and-accessibility.spec.ts`](frontend/e2e/keyboard-and-accessibility.spec.ts) | 4 | First-Tab visible Skip link → `#main-content` focus, focus-scoped `R/P/A` + global `Alt+Shift+R/P/A`, full keyboard-only play tagging without mouse clicks, and live Chromium `axe-core` WCAG 2.2 AA scans (including real CSS `color-contrast` and 320px `scrollable-region-focusable`) across 5 states |
+| [`frontend/e2e/error-handling.spec.ts`](frontend/e2e/error-handling.spec.ts) | 5 | `GET /api/games` 503 + Retry recovery, `POST /api/games` 500 + retry, `POST /events` 500 without timeline corruption, `DELETE` 500 vs. graceful `404`, and tendencies 500 recovery |
+| [`frontend/e2e/mobile-responsiveness.spec.ts`](frontend/e2e/mobile-responsiveness.spec.ts) | 6 | Zero horizontal overflow (`scrollWidth <= innerWidth`), vertical mobile stacking, ~16:9 video sizing, bounded table scroll, and `>= 24×24px` rendered bounding boxes at `320px`, `375px`, and `390px`; mobile interactive tagging flow at `375px`; and `768px` tablet / `1280px` desktop 4-column responsive grids |
+
+---
+
+## Project Organization
+
+```text
+hudl-game-film-tagger/
+├── docker-compose.yml                         # MongoDB 7, .NET 10 API, and Nginx web stack
+├── AGENTS.md & CLAUDE.md                      # Shared coding, testing, git, and WCAG 2.2 AA instructions
+├── backend/
+│   ├── HudlFilmTagger.slnx                    # .NET 10 solution file
+│   ├── src/HudlFilmTagger.Api/
+│   │   ├── Program.cs                         # Minimal Web API, MongoDB DI, CORS, /health
+│   │   ├── domain/GameBreakdown.cs            # GameBreakdown, PlayEvent, FormationTendencyDto
+│   │   ├── Infrastructure/
+│   │   │   ├── GameBreakdownRepository.cs     # MongoDB CRUD & tendency aggregation pipeline
+│   │   │   └── MongoIndexInitializer.cs       # Startup IHostedService for compound index
+│   │   ├── Data/
+│   │   │   ├── seed-games.json                # Extended JSON ($oid / $date) seed dataset
+│   │   │   └── seed-mongo.js                  # mongosh init script for /docker-entrypoint-initdb.d/
+│   │   ├── appsettings.json                   # Default local MongoDB config
+│   │   └── Dockerfile                         # Multi-stage .NET 10 SDK/ASP.NET build (non-root)
+│   └── tests/HudlFilmTagger.IntegrationTests/
+│       ├── GameBreakdownAnalyticsTests.cs     # Repository & MongoDB aggregation tests
+│       └── GameBreakdownApiEndpointTests.cs   # HTTP API & CORS integration tests
+└── frontend/
+    ├── Dockerfile & nginx.conf                # Multi-stage Node 22 + Nginx 1.27 SPA build
+    ├── vite.config.ts / vitest.config.ts / playwright.config.ts
+    ├── src/
+    │   ├── App.tsx (+ App.test.tsx)           # Game selector, + New Game form, API state
+    │   ├── api/filmTaggerApi.ts (+ .test.ts)  # Typed REST client for backend endpoints
+    │   ├── components/FilmTimelineTagger.tsx (+ .test.tsx) # Video, tagger, tendencies, timeline
+    │   ├── styles/wcagContrast.test.ts        # Automated WCAG 2.1 luminance contrast tests
+    │   ├── test/accessibility.test.tsx        # Automated axe-core WCAG 2.2 A/AA tests
+    │   └── index.css                          # Tailwind CSS v4 + dark base layer
+    └── e2e/
+        ├── helpers/mockApi.ts                 # Stateful Playwright API route mock
+        ├── game-management.spec.ts
+        ├── film-tagging-and-tendencies.spec.ts
+        ├── keyboard-and-accessibility.spec.ts
+        ├── error-handling.spec.ts
+        └── mobile-responsiveness.spec.ts
+```
