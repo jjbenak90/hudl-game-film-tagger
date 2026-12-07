@@ -32,7 +32,7 @@ interface Props {
 
 const fieldLabelClass = "mb-1 block text-xs font-medium text-slate-300";
 const fieldControlClass =
-  "w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+"w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
 
 function extractYouTubeId(input: string): string | null {
   const trimmed = input.trim();
@@ -184,7 +184,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             id="yt-url-input"
             aria-invalid={Boolean(filmUrlError)}
             aria-describedby={filmUrlError ? "yt-url-error" : undefined}
-            className={`flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 ${filmUrlError ? "border-red-400" : "border-slate-700"
+            className={`flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 ${filmUrlError ? "border-red-400" : "border-slate-700"
               }`}
             value={filmUrlInput}
             onChange={(e) => {
@@ -334,7 +334,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSubmitting ? "Saving..." : "Log Play Tag"}
             </button>
@@ -350,120 +350,120 @@ export const FilmTimelineTagger: React.FC<Props> = ({
         </div>
       </div>
 
-        <div
-          aria-busy={isLoadingTendencies}
-          className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70"
-        >
-          <table className="w-full border-collapse text-left text-sm">
-            <caption className="border-b border-slate-800 bg-slate-900 px-4 py-3 text-left text-base font-semibold text-white">
-              Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
-            </caption>
-            <thead>
-              <tr className="border-b border-slate-800 bg-slate-900/50 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                <th scope="col" className="px-4 py-2.5">
-                  Formation
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Play Type
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Plays
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Avg Yards
-                </th>
-                <th scope="col" className="px-4 py-2.5">
-                  Explosive (15+ yds)
-                </th>
+      <div
+        aria-busy={isLoadingTendencies}
+        className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70"
+      >
+        <table className="w-full border-collapse text-left text-sm">
+          <caption className="border-b border-slate-800 bg-slate-900 px-4 py-3 text-left text-base font-semibold text-white">
+            Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
+          </caption>
+          <thead>
+            <tr className="border-b border-slate-800 bg-slate-900/50 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <th scope="col" className="px-4 py-2.5">
+                Formation
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Play Type
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Plays
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Avg Yards
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Explosive (15+ yds)
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/80">
+            {tendencies.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  No plays match the current down filter.
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {tendencies.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                    No plays match the current down filter.
-                  </td>
-                </tr>
-              ) : (
-                tendencies.map((row) => (
-                  <tr
-                    key={`${row.formation}-${row.playType}`}
-                    className="transition hover:bg-slate-800/40"
-                  >
-                    <td className="px-4 py-2.5 font-medium text-slate-100">{row.formation}</td>
-                    <td className="px-4 py-2.5">
-                      <span className="inline-flex rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
-                        {row.playType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums text-slate-200">{row.playCount}</td>
-                    <td className="px-4 py-2.5 tabular-nums font-medium text-slate-100">
-                      {row.avgYardsPerPlay.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums text-amber-300">{row.explosivePlays}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {recentPlays.length > 0 && (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70">
-            <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
-              <h3 className="text-base font-semibold text-white">
-                Logged Play Timeline ({recentPlays.length})
-              </h3>
-            </div>
-            <ul className="divide-y divide-slate-800/80">
-              {recentPlays.map((play) => {
-                const sec = Math.floor(play.timestampMs / 1000);
-                return (
-                  <li
-                    key={play.eventId}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
-                  >
-                    <span className="flex flex-wrap items-center gap-2 text-slate-200">
-                      <button
-                        type="button"
-                        onClick={() => setSeekSeconds(sec)}
-                        className="rounded-md border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25"
-                      >
-                        Jump to {sec}s
-                      </button>{" "}
-                      <strong className="font-semibold text-white">
-                        Q{play.quarter} ({play.down}&amp;{play.distance})
-                      </strong>{" "}
-                      — {play.formation} | {play.playType} | {play.yardsGained} yds
-                      {play.isExplosive && (
-                        <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
-                          [Explosive]
-                        </span>
-                      )}
-                      {play.customTags && Object.keys(play.customTags).length > 0 && (
-                        <span className="text-xs text-slate-400">
-                          (
-                          {Object.entries(play.customTags)
-                            .map(([k, v]) => `${k}: ${v}`)
-                            .join(", ")}
-                          )
-                        </span>
-                      )}
+            ) : (
+              tendencies.map((row) => (
+                <tr
+                  key={`${row.formation}-${row.playType}`}
+                  className="transition hover:bg-slate-800/40"
+                >
+                  <td className="px-4 py-2.5 font-medium text-slate-100">{row.formation}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
+                      {row.playType}
                     </span>
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums text-slate-200">{row.playCount}</td>
+                  <td className="px-4 py-2.5 tabular-nums font-medium text-slate-100">
+                    {row.avgYardsPerPlay.toFixed(2)}
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums text-amber-300">{row.explosivePlays}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {recentPlays.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+          <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
+            <h3 className="text-base font-semibold text-white">
+              Logged Play Timeline ({recentPlays.length})
+            </h3>
+          </div>
+          <ul className="divide-y divide-slate-800/80">
+            {recentPlays.map((play) => {
+              const sec = Math.floor(play.timestampMs / 1000);
+              return (
+                <li
+                  key={play.eventId}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
+                >
+                  <span className="flex flex-wrap items-center gap-2 text-slate-200">
                     <button
                       type="button"
-                      aria-label={`Delete play at ${sec} seconds`}
-                      onClick={() => onDeletePlay(play.eventId)}
-                      className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-red-500/50 hover:bg-red-950/60 hover:text-red-200"
+                      onClick={() => setSeekSeconds(sec)}
+                      className="rounded-md border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25"
                     >
-                      Delete
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+                      Jump to {sec}s
+                    </button>{" "}
+                    <strong className="font-semibold text-white">
+                      Q{play.quarter} ({play.down}&amp;{play.distance})
+                    </strong>{" "}
+                    — {play.formation} | {play.playType} | {play.yardsGained} yds
+                    {play.isExplosive && (
+                      <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
+                        [Explosive]
+                      </span>
+                    )}
+                    {play.customTags && Object.keys(play.customTags).length > 0 && (
+                      <span className="text-xs text-slate-400">
+                        (
+                        {Object.entries(play.customTags)
+                          .map(([k, v]) => `${k}: ${v}`)
+                          .join(", ")}
+                        )
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Delete play at ${sec} seconds`}
+                    onClick={() => onDeletePlay(play.eventId)}
+                    className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-red-500/50 hover:bg-red-950/60 hover:text-red-200"
+                  >
+                    Delete
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   );
 };

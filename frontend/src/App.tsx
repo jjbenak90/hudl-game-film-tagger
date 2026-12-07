@@ -26,7 +26,7 @@ function formatGameDate(iso: string): string {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
+"w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
 const selectClass =
   "rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30";
 
@@ -275,98 +275,98 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-      {errorMessage && (
-        <div
-          role="alert"
-          className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-sm text-red-200"
-        >
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="shrink-0 rounded-lg border border-red-400/40 bg-red-900/60 px-3 py-1 text-xs font-semibold text-red-100 transition hover:bg-red-800/70"
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-sm text-red-200"
           >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {showNewGameForm && (
-        <form
-          id="new-game-form"
-          onSubmit={handleCreateGame}
-          className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <div>
-            <label htmlFor="new-team-id" className="mb-1 block text-xs font-medium text-slate-300">
-              Team ID
-            </label>
-            <input
-              id="new-team-id"
-              value={newTeamId}
-              onChange={(e) => setNewTeamId(e.target.value)}
-              required
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="new-opponent" className="mb-1 block text-xs font-medium text-slate-300">
-              Opponent
-            </label>
-            <input
-              id="new-opponent"
-              value={newOpponent}
-              onChange={(e) => setNewOpponent(e.target.value)}
-              placeholder="e.g. Lincoln East"
-              required
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="new-game-date" className="mb-1 block text-xs font-medium text-slate-300">
-              Game Date
-            </label>
-            <input
-              id="new-game-date"
-              type="date"
-              value={newGameDate}
-              onChange={(e) => setNewGameDate(e.target.value)}
-              required
-              className={inputClass}
-            />
-          </div>
-
-          <div className="flex items-end">
+            <span>{errorMessage}</span>
             <button
-              type="submit"
-              disabled={isCreatingGame}
-              className="w-full rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+              type="button"
+              onClick={handleRetry}
+              className="shrink-0 rounded-lg border border-red-400/40 bg-red-900/60 px-3 py-1 text-xs font-semibold text-red-100 transition hover:bg-red-800/70"
             >
-              {isCreatingGame ? "Creating..." : "Create Game"}
+              Retry
             </button>
           </div>
-        </form>
-      )}
+        )}
 
-      {selectedGame ? (
-        <FilmTimelineTagger
-          gameId={selectedGame.id}
-          tendencies={tendencies}
-          isLoadingTendencies={isLoadingTendencies}
-          recentPlays={recentPlays}
-          onTagPlay={handleTagPlay}
-          onDeletePlay={handleDeletePlay}
-        />
-      ) : (
-        !isLoadingGames && (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-            No games are currently stored. Click <strong className="text-slate-200">+ New Game</strong>{" "}
-            above to start a breakdown.
-          </div>
-        )
-      )}
+        {showNewGameForm && (
+          <form
+            id="new-game-form"
+            onSubmit={handleCreateGame}
+            className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <div>
+              <label htmlFor="new-team-id" className="mb-1 block text-xs font-medium text-slate-300">
+                Team ID
+              </label>
+              <input
+                id="new-team-id"
+                value={newTeamId}
+                onChange={(e) => setNewTeamId(e.target.value)}
+                required
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="new-opponent" className="mb-1 block text-xs font-medium text-slate-300">
+                Opponent
+              </label>
+              <input
+                id="new-opponent"
+                value={newOpponent}
+                onChange={(e) => setNewOpponent(e.target.value)}
+                placeholder="e.g. Lincoln East"
+                required
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="new-game-date" className="mb-1 block text-xs font-medium text-slate-300">
+                Game Date
+              </label>
+              <input
+                id="new-game-date"
+                type="date"
+                value={newGameDate}
+                onChange={(e) => setNewGameDate(e.target.value)}
+                required
+                className={inputClass}
+              />
+            </div>
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={isCreatingGame}
+                className="w-full rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isCreatingGame ? "Creating..." : "Create Game"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {selectedGame ? (
+          <FilmTimelineTagger
+            gameId={selectedGame.id}
+            tendencies={tendencies}
+            isLoadingTendencies={isLoadingTendencies}
+            recentPlays={recentPlays}
+            onTagPlay={handleTagPlay}
+            onDeletePlay={handleDeletePlay}
+          />
+        ) : (
+          !isLoadingGames && (
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
+              No games are currently stored. Click <strong className="text-slate-200">+ New Game</strong>{" "}
+              above to start a breakdown.
+            </div>
+          )
+        )}
       </main>
     </div>
   );
