@@ -252,4 +252,63 @@ describe("App (live API integration)", () => {
     expect(main).toHaveAttribute("id", "main-content");
     expect(main).not.toContainElement(banner);
   });
+
+  it("applies AA text/border/focus contrast and 320px reflow constraints on App controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listGames)
+      .mockRejectedValueOnce(new Error("API offline"))
+      .mockResolvedValueOnce([SEEDED_GAME]);
+
+    render(<App />);
+
+    // Error alert reflow + Retry button border/focus contrast
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveClass("flex-wrap");
+    const retryBtn = await screen.findByRole("button", { name: "Retry" });
+    expect(retryBtn).toHaveClass("focus-visible:outline-orange-400");
+    expect(retryBtn).not.toHaveClass("focus:outline-none");
+
+    await user.click(retryBtn);
+
+    // Header selects have 320px reflow guards, >= 3:1 borders, and visible focus outlines
+    const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+    const downSelect = await screen.findByRole("combobox", { name: "Filter Tendencies:" });
+    const newGameBtn = await screen.findByRole("button", { name: "+ New Game" });
+
+    expect(gameSelect).toHaveClass(
+      "w-full",
+      "min-w-0",
+      "max-w-full",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(gameSelect).not.toHaveClass("focus:outline-none", "border-slate-700");
+
+    expect(downSelect).toHaveClass(
+      "min-w-0",
+      "max-w-full",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(newGameBtn).toHaveClass("border-slate-500", "focus-visible:outline-orange-400");
+
+    // Open New Game form and verify AA CTA contrast, placeholder contrast, border, and focus
+    await user.click(newGameBtn);
+    const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
+    const createBtn = await screen.findByRole("button", { name: "Create Game" });
+
+    expect(opponentInput).toHaveClass(
+      "placeholder:text-slate-400",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(opponentInput).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
+
+    expect(createBtn).toHaveClass(
+      "bg-orange-500",
+      "text-slate-950",
+      "focus-visible:outline-orange-400"
+    );
+    expect(createBtn).not.toHaveClass("text-white");
+  });
 });

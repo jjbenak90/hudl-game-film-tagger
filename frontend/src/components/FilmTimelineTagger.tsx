@@ -185,7 +185,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             id="yt-url-input"
             aria-invalid={Boolean(filmUrlError)}
             aria-describedby={filmUrlError ? "yt-url-error" : undefined}
-            className={`flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${
+            className={`min-w-0 flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${
               filmUrlError ? "border-red-400" : "border-slate-500"
             } ${focusRingClass}`}
             value={filmUrlInput}

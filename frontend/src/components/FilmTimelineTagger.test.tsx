@@ -277,4 +277,49 @@ describe("FilmTimelineTagger", () => {
 
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
+
+  it("applies AA text/border/focus contrast and flex reflow constraints on tagger controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7)", async () => {
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={SAMPLE_PLAYS}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+    const loadBtn = await screen.findByRole("button", { name: "Load Film" });
+    const formationInput = await screen.findByRole("textbox", { name: "Formation" });
+    const playTypeSelect = await screen.findByRole("combobox", { name: /Play Type/i });
+    const logBtn = await screen.findByRole("button", { name: "Log Play Tag" });
+    const jumpBtn = await screen.findByRole("button", { name: "Jump to 49s" });
+    const deleteBtn = await screen.findByRole("button", { name: "Delete play at 49 seconds" });
+
+    // Reflow + placeholder + border + focus contrast on URL input
+    expect(urlInput).toHaveClass(
+      "min-w-0",
+      "placeholder:text-slate-400",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(urlInput).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
+
+    // Primary CTA AA text contrast (dark text on orange) + focus ring
+    expect(logBtn).toHaveClass(
+      "bg-orange-500",
+      "text-slate-950",
+      "focus-visible:outline-orange-400"
+    );
+    expect(logBtn).not.toHaveClass("text-white");
+
+    // Control borders and focus rings on secondary inputs & buttons
+    for (const control of [formationInput, playTypeSelect, loadBtn, deleteBtn]) {
+      expect(control).toHaveClass("border-slate-500", "focus-visible:outline-orange-400");
+      expect(control).not.toHaveClass("border-slate-700", "focus:outline-none");
+    }
+
+    expect(jumpBtn).toHaveClass("border-orange-400/70", "focus-visible:outline-orange-400");
+  });
 });
