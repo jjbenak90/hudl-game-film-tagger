@@ -264,6 +264,8 @@ export function App() {
 
           <button
             type="button"
+            aria-expanded={showNewGameForm}
+            aria-controls="new-game-form"
             onClick={() => setShowNewGameForm((prev) => !prev)}
             className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-500/60 hover:bg-slate-700"
           >
@@ -291,6 +293,7 @@ export function App() {
 
       {showNewGameForm && (
         <form
+          id="new-game-form"
           onSubmit={handleCreateGame}
           className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 lg:grid-cols-4"
         >

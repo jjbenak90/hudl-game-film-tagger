@@ -114,14 +114,23 @@ describe("FilmTimelineTagger", () => {
       "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0"
     );
 
+    expect(urlInput).toHaveAttribute("aria-invalid", "false");
+
     await user.clear(urlInput);
     await user.type(urlInput, "not-a-valid-url");
     await user.click(loadButton);
 
     expect(screen.queryByTitle("YouTube game film player")).not.toBeInTheDocument();
+    expect(urlInput).toHaveAttribute("aria-invalid", "true");
+    expect(urlInput).toHaveAccessibleDescription(
+      "Enter a valid YouTube URL or 11-character video ID."
+    );
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Enter a valid YouTube URL or 11-character video ID."
     );
+
+    await user.type(urlInput, "x");
+    expect(urlInput).toHaveAttribute("aria-invalid", "false");
   });
 
   it("submits play tag with computed timestampMs and explosive flag, disables button while saving, and handles errors", async () => {
@@ -198,9 +207,10 @@ describe("FilmTimelineTagger", () => {
       />
     );
 
-    expect(
-      await screen.findByRole("table", { name: "Opponent Tendencies by Formation (updating...)" })
-    ).toBeInTheDocument();
+    const loadingTable = await screen.findByRole("table", {
+      name: "Opponent Tendencies by Formation (updating...)",
+    });
+    expect(loadingTable.parentElement).toHaveAttribute("aria-busy", "true");
     expect(
       await screen.findByRole("cell", { name: "No plays match the current down filter." })
     ).toBeInTheDocument();

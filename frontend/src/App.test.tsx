@@ -207,13 +207,22 @@ describe("App (live API integration)", () => {
     await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
 
-    await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+    const newGameToggle = await screen.findByRole("button", { name: "+ New Game" });
+    expect(newGameToggle).toHaveAttribute("aria-expanded", "false");
+    expect(newGameToggle).toHaveAttribute("aria-controls", "new-game-form");
+
+    await user.click(newGameToggle);
     expect(await screen.findByRole("textbox", { name: "Opponent" })).toBeInTheDocument();
+    const cancelToggle = await screen.findByRole("button", { name: "Cancel" });
+    expect(cancelToggle).toHaveAttribute("aria-expanded", "true");
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
 
-    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await user.click(cancelToggle);
     expect(screen.queryByRole("textbox", { name: "Opponent" })).not.toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "+ New Game" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "+ New Game" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
   });
 
   it("shows empty-state guidance when no games exist", async () => {
