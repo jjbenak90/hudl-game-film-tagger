@@ -1,0 +1,135 @@
+import { expect, test } from "@playwright/test";
+import { setupStatefulMockApi } from "./helpers/mockApi";
+
+test.describe("Film tagging, YouTube player controls, and tendency analytics", () => {
+  test("tags non-explosive (14 yds) and explosive (15+ yds) plays, persists across reload, filters by down, and deletes", async ({
+    page,
+  }) => {
+    await setupStatefulMockApi(page, { postEventDelayMs: 120 });
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();
+
+    // Verify customTags render on seeded timeline rows
+    const initialItems = page.getByRole("listitem");
+    await expect(initialItems.first()).toContainText("hashMark: LEFT, personnelPackage: 11");
+    await expect(initialItems.nth(1)).toContainText("coverageShell: Cover 2");
+
+    // Tag a 14-yard play (just below explosive threshold) and check in-flight Saving... state
+    await page.getByRole("spinbutton", { name: "Timestamp (sec)" }).fill("160");
+    await page.getByRole("spinbutton", { name: "Quarter" }).fill("3");
+    await page.getByRole("spinbutton", { name: "Down" }).fill("2");
+    await page.getByRole("spinbutton", { name: "Distance" }).fill("8");
+    await page.getByRole("textbox", { name: "Formation" }).fill("I-Form Right");
+    await page.getByRole("combobox", { name: /Play Type/i }).selectOption("RUN");
+    await page.getByRole("spinbutton", { name: "Yards Gained" }).fill("14");
+
+    await page.getByRole("button", { name: "Log Play Tag" }).click();
+    await expect(page.getByRole("button", { name: "Saving..." })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Log Play Tag" })).toBeEnabled();
+
+    await expect(page.getByRole("status")).toContainText(
+      "Tagged Q3 2&8 I-Form Right RUN at 160s for 14 yards."
+    );
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
+    await expect(page.getByRole("listitem").first()).not.toContainText("[Explosive]");
+
+    // I-Form Right | RUN updates to 2 plays, 10.00 avg yards ((6+14)/2), 0 explosive
+    const iFormRow = page.getByRole("row", { name: /I-Form Right/ });
+    await expect(iFormRow).toContainText("2");
+    await expect(iFormRow).toContainText("10.00");
+
+    // Tag a 15-yard play (exact explosive threshold) on 4th down
+    await page.getByRole("spinbutton", { name: "Timestamp (sec)" }).fill("210");
+    await page.getByRole("spinbutton", { name: "Down" }).fill("4");
+    await page.getByRole("textbox", { name: "Formation" }).fill("Trips Right");
+    await page.getByRole("combobox", { name: /Play Type/i }).selectOption("PASS");
+    await page.getByRole("spinbutton", { name: "Yards Gained" }).fill("15");
+    await page.getByRole("button", { name: "Log Play Tag" }).click();
+
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (6)" })).toBeVisible();
+    await expect(page.getByRole("listitem").first()).toContainText("[Explosive]");
+
+    // Reload and verify both new plays persisted
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (6)" })).toBeVisible();
+
+    // Filter tendencies by 4th Down -> isolates our new 15-yard play
+    const downFilter = page.getByRole("combobox", { name: "Filter Tendencies:" });
+    await downFilter.selectOption("4");
+    await expect(page.getByRole("cell", { name: "15.00" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "I-Form Right" })).not.toBeVisible();
+
+    // Delete the 4th-down play -> 4th-down tendencies table shows empty filter state
+    await page.getByRole("button", { name: "Delete play at 210 seconds" }).click();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: "No plays match the current down filter." })
+    ).toBeVisible();
+
+    // Reset filter to All Downs and verify deletion persisted after reload
+    await downFilter.selectOption("ALL");
+    await expect(page.getByRole("cell", { name: "19.00" })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
+  });
+
+  test("loads all YouTube URL formats, shows inline validation errors, and jumps iframe to play timestamps", async ({
+    page,
+  }) => {
+    await setupStatefulMockApi(page);
+    await page.goto("/");
+
+    const urlInput = page.getByRole("textbox", { name: "YouTube Film URL:" });
+    const loadBtn = page.getByRole("button", { name: "Load Film" });
+    const iframe = page.getByTitle("YouTube game film player");
+
+    // Default embed loaded
+    await expect(iframe).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0"
+    );
+
+    // Jump to play timestamp updates iframe src with start & autoplay=1
+    await page.getByRole("button", { name: "Jump to 92s" }).click();
+    await expect(iframe).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=92&autoplay=1"
+    );
+
+    // All valid YouTube formats parse cleanly
+    const formats = [
+      "https://youtu.be/dQw4w9WgXcQ",
+      "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+      "dQw4w9WgXcQ",
+    ];
+    for (const candidate of formats) {
+      await urlInput.fill(candidate);
+      await loadBtn.click();
+      await expect(iframe).toHaveAttribute(
+        "src",
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0"
+      );
+      await expect(urlInput).toHaveAttribute("aria-invalid", "false");
+    }
+
+    // Invalid URL sets aria-invalid, shows inline error, and unmounts iframe
+    await urlInput.fill("not-a-valid-youtube-url");
+    await loadBtn.click();
+    await expect(iframe).not.toBeVisible();
+    await expect(urlInput).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#yt-url-error")).toHaveText(
+      "Enter a valid YouTube URL or 11-character video ID."
+    );
+
+    // Typing clears inline error state
+    await urlInput.fill("https://www.youtube.com/watch?v=Ns6cdTzH2Rg");
+    await expect(urlInput).toHaveAttribute("aria-invalid", "false");
+    await expect(page.locator("#yt-url-error")).not.toBeVisible();
+
+    await loadBtn.click();
+    await expect(iframe).toBeVisible();
+  });
+});

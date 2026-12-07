@@ -1,0 +1,282 @@
+import type { Page } from "@playwright/test";
+
+export interface MockPlayEvent {
+  eventId: string;
+  timestampMs: number;
+  quarter: number;
+  down: number;
+  distance: number;
+  formation: string;
+  playType: string;
+  yardsGained: number;
+  isExplosive: boolean;
+  customTags?: Record<string, string>;
+}
+
+export interface MockGame {
+  id: string;
+  teamId: string;
+  opponent: string;
+  gameDate: string;
+  sport: string;
+  events: MockPlayEvent[];
+}
+
+export interface MockApiOptions {
+  initialGames?: MockGame[];
+  failGetGames?: boolean;
+  failNextCreateGame?: number;
+  failNextPostEvent?: number;
+  failNextDeleteEvent?: number;
+  deleteReturns404Once?: boolean;
+  failTendencies?: boolean;
+  postEventDelayMs?: number;
+}
+
+export function createDefaultSeededGames(): MockGame[] {
+  return [
+    {
+      id: "67101f40a1b2c3d4e5f60001",
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Omaha Westside",
+      gameDate: "2026-10-16T19:00:00Z",
+      sport: "Football",
+      events: [
+        {
+          eventId: "seed-1",
+          timestampMs: 14000,
+          quarter: 1,
+          down: 1,
+          distance: 10,
+          formation: "I-Form Right",
+          playType: "RUN",
+          yardsGained: 6,
+          isExplosive: false,
+          customTags: { hashMark: "LEFT", personnelPackage: "21" },
+        },
+        {
+          eventId: "seed-2",
+          timestampMs: 49000,
+          quarter: 1,
+          down: 2,
+          distance: 4,
+          formation: "Trips Right",
+          playType: "PASS",
+          yardsGained: 22,
+          isExplosive: true,
+          customTags: { hashMark: "RIGHT", personnelPackage: "11", coverageShell: "Cover 3" },
+        },
+        {
+          eventId: "seed-3",
+          timestampMs: 92000,
+          quarter: 2,
+          down: 3,
+          distance: 6,
+          formation: "Trips Right",
+          playType: "PASS",
+          yardsGained: 16,
+          isExplosive: true,
+          customTags: { hashMark: "MIDDLE", personnelPackage: "11", coverageShell: "Cover 2" },
+        },
+        {
+          eventId: "seed-4",
+          timestampMs: 145000,
+          quarter: 2,
+          down: 1,
+          distance: 10,
+          formation: "Spread Doubles",
+          playType: "PLAY_ACTION",
+          yardsGained: 11,
+          isExplosive: false,
+          customTags: { hashMark: "LEFT", personnelPackage: "11" },
+        },
+      ],
+    },
+  ];
+}
+
+function computeTendencies(games: MockGame[], teamId: string, down?: number) {
+  const events = games
+    .filter((g) => g.teamId === teamId)
+    .flatMap((g) => g.events)
+    .filter((ev) => (down === undefined ? true : ev.down === down));
+
+  const grouped = new Map<
+    string,
+    { formation: string; playType: string; count: number; totalYards: number; explosive: number }
+  >();
+
+  for (const ev of events) {
+    const key = `${ev.formation}::${ev.playType}`;
+    const bucket = grouped.get(key) ?? {
+      formation: ev.formation,
+      playType: ev.playType,
+      count: 0,
+      totalYards: 0,
+      explosive: 0,
+    };
+    bucket.count += 1;
+    bucket.totalYards += ev.yardsGained;
+    bucket.explosive += ev.isExplosive ? 1 : 0;
+    grouped.set(key, bucket);
+  }
+
+  return Array.from(grouped.values())
+    .map((b) => ({
+      formation: b.formation,
+      playType: b.playType,
+      playCount: b.count,
+      avgYardsPerPlay: Number((b.totalYards / b.count).toFixed(2)),
+      explosivePlays: b.explosive,
+    }))
+    .sort((a, b) => b.playCount - a.playCount);
+}
+
+export async function setupStatefulMockApi(page: Page, options: MockApiOptions = {}) {
+  const state: {
+    games: MockGame[];
+    failGetGames: boolean;
+    failNextCreateGame: number;
+    failNextPostEvent: number;
+    failNextDeleteEvent: number;
+    deleteReturns404Once: boolean;
+    failTendencies: boolean;
+    postEventDelayMs: number;
+    nextGameSeq: number;
+    nextEventSeq: number;
+  } = {
+    games: structuredClone(options.initialGames ?? createDefaultSeededGames()),
+    failGetGames: options.failGetGames ?? false,
+    failNextCreateGame: options.failNextCreateGame ?? 0,
+    failNextPostEvent: options.failNextPostEvent ?? 0,
+    failNextDeleteEvent: options.failNextDeleteEvent ?? 0,
+    deleteReturns404Once: options.deleteReturns404Once ?? false,
+    failTendencies: options.failTendencies ?? false,
+    postEventDelayMs: options.postEventDelayMs ?? 0,
+    nextGameSeq: 10,
+    nextEventSeq: 100,
+  };
+
+  await page.route("**/api/games", async (route) => {
+    const method = route.request().method();
+    if (method === "GET") {
+      if (state.failGetGames) {
+        await route.fulfill({ status: 503, body: "MongoDB temporarily unreachable" });
+        return;
+      }
+      await route.fulfill({ json: state.games });
+      return;
+    }
+
+    if (method === "POST") {
+      if (state.failNextCreateGame > 0) {
+        state.failNextCreateGame -= 1;
+        await route.fulfill({ status: 500, body: "Failed to persist game" });
+        return;
+      }
+      const body = route.request().postDataJSON() as Partial<MockGame>;
+      state.nextGameSeq += 1;
+      const created: MockGame = {
+        id: `67101f40a1b2c3d4e5f600${state.nextGameSeq}`,
+        teamId: body.teamId ?? "UNKNOWN",
+        opponent: body.opponent ?? "Unknown",
+        gameDate: body.gameDate ?? new Date().toISOString(),
+        sport: body.sport ?? "Football",
+        events: [],
+      };
+      state.games = [created, ...state.games];
+      await route.fulfill({ status: 201, json: created });
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await page.route("**/api/games/*/events", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+
+    if (state.postEventDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, state.postEventDelayMs));
+    }
+
+    if (state.failNextPostEvent > 0) {
+      state.failNextPostEvent -= 1;
+      await route.fulfill({ status: 500, body: "Write failed" });
+      return;
+    }
+
+    const match = route.request().url().match(/\/api\/games\/([^/]+)\/events$/);
+    const gameId = match ? decodeURIComponent(match[1]) : "";
+    const game = state.games.find((g) => g.id === gameId);
+    if (!game) {
+      await route.fulfill({ status: 404, body: "Game not found" });
+      return;
+    }
+
+    const body = route.request().postDataJSON() as Omit<MockPlayEvent, "eventId">;
+    state.nextEventSeq += 1;
+    const created: MockPlayEvent = {
+      ...body,
+      eventId: `ev-e2e-${state.nextEventSeq}`,
+      isExplosive: Boolean(body.isExplosive) || body.yardsGained >= 15,
+    };
+    game.events.push(created);
+    await route.fulfill({ status: 201, json: created });
+  });
+
+  await page.route("**/api/games/*/events/*", async (route) => {
+    if (route.request().method() !== "DELETE") {
+      await route.continue();
+      return;
+    }
+
+    if (state.failNextDeleteEvent > 0) {
+      state.failNextDeleteEvent -= 1;
+      await route.fulfill({ status: 500, body: "Delete failed" });
+      return;
+    }
+
+    if (state.deleteReturns404Once) {
+      state.deleteReturns404Once = false;
+      await route.fulfill({ status: 404, body: "Already deleted" });
+      return;
+    }
+
+    const match = route.request().url().match(/\/api\/games\/([^/]+)\/events\/([^/]+)$/);
+    const gameId = match ? decodeURIComponent(match[1]) : "";
+    const eventId = match ? decodeURIComponent(match[2]) : "";
+    const game = state.games.find((g) => g.id === gameId);
+    if (!game) {
+      await route.fulfill({ status: 404, body: "Game not found" });
+      return;
+    }
+
+    const before = game.events.length;
+    game.events = game.events.filter((ev) => ev.eventId !== eventId);
+    await route.fulfill({ status: game.events.length < before ? 204 : 404, body: "" });
+  });
+
+  await page.route("**/api/teams/*/tendencies*", async (route) => {
+    if (state.failTendencies) {
+      await route.fulfill({ status: 500, body: "Aggregation pipeline error" });
+      return;
+    }
+
+    const url = new URL(route.request().url());
+    const match = url.pathname.match(/\/api\/teams\/([^/]+)\/tendencies$/);
+    const teamId = match ? decodeURIComponent(match[1]) : "";
+    const downParam = url.searchParams.get("down");
+    const down = downParam ? Number(downParam) : undefined;
+
+    await route.fulfill({ json: computeTendencies(state.games, teamId, down) });
+  });
+
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<html><body></body></html>" })
+  );
+
+  return state;
+}

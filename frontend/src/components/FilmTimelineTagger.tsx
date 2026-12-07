@@ -352,8 +352,11 @@ export const FilmTimelineTagger: React.FC<Props> = ({
       </div>
 
       <div
+        role="region"
+        aria-label="Opponent tendencies by formation"
         aria-busy={isLoadingTendencies}
-        className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70"
+        tabIndex={0}
+        className={`overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70 ${focusRingClass}`}
       >
         <table className="w-full border-collapse text-left text-sm">
           <caption className="border-b border-slate-800 bg-slate-900 px-4 py-3 text-left text-base font-semibold text-white">
