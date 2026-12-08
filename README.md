@@ -12,11 +12,11 @@ A full-stack sports game-film breakdown and opponent tendency analytics web appl
 
 ## Key Features & Workflows
 
-- **Team & Game Breakdown Management**: Filter games by team via the **Team:** dropdown, add persisted teams (`+ New Team`, backed by MongoDB `film_tagger.teams` with unique `teamId` index `ux_teams_teamId`), create games (`+ New Game`), switch across teams/games via header selectors, and handle empty-database or empty-team onboarding cleanly.
-- **YouTube Film Player & Seeking**: Privacy-enhanced `youtube-nocookie.com` embeds supporting `watch?v=`, `youtu.be/`, `/embed/`, `/shorts/`, and raw 11-character video IDs with strict client & server validation, per-game MongoDB `filmUrl` persistence (shared URLs allowed across games), inline error feedback, and one-click **Jump to Xs** playback seeking.
-- **Play Tagging & Explosive Play Detection**: Tag timestamp, quarter, down, distance, formation, play type (`RUN`, `PASS`, `PLAY_ACTION`), yards gained (including negative yardage), and arbitrary polymorphic `customTags` via the dynamic key/value tag builder with common football key presets (`hashMark`, `personnelPackage`, `coverageShell`, `front`, `motion`, `redZone`, `result`) and removable tag chips. Plays of `15+` yards are automatically flagged `[Explosive]`, and custom tags render inline on the timeline.
-- **MongoDB Tendency Aggregation**: Server-side `$match` → `$unwind` → `$addFields` (`$switch` Down & Distance buckets: `1st & 10`, `Short (1-3)`, `Medium (4-6)`, `Long (7+)`) → `$group` → `$project` → `$sort` pipeline computes play count, average yards per play, and explosive plays per `(Formation, PlayType, Down, DistanceBucket)` with live down filtering (`All Downs`, `1st`–`4th`), backed by compound index `ix_team_date_playtype`.
-- **WCAG 2.2 Level AA Accessibility**: Focus-scoped single-key shortcuts (`R`/`P`/`A`) + global `Alt+Shift+R/P/A`, first-Tab `"Skip to main content"` link, distinct `banner` / `main` / `region` landmarks, keyboard-scrollable tendencies table (`tabIndex={0}`), verified `>= 4.5:1` text and `>= 3.0:1` border/focus contrast, Label in Name (`Delete`), `>= 24×24px` target sizes, and zero horizontal overflow down to `320px`.
+- **Team & Game Breakdown Management**: Filter games by team via the **Team:** dropdown, add persisted teams (`+ New Team`, backed by MongoDB `film_tagger.teams` with unique `teamId` index `ux_teams_teamId`), create games (`+ New Game`) with optional validated film URLs, delete individual games (`Delete Game`) or cascade-delete teams and their games (`Delete Team`) via inline confirmation banners, switch across teams/games via header selectors, and handle empty-database or empty-team onboarding cleanly.
+- **YouTube Film Player & Seeking**: Privacy-enhanced `youtube-nocookie.com` embeds (`playsinline=1` for inline iOS playback) supporting `watch?v=`, `youtu.be/`, `/embed/`, `/shorts/`, and raw 11-character video IDs with strict client & server validation, per-game MongoDB `filmUrl` persistence (shared URLs allowed across games), inline error feedback, and one-click **Jump to Xs** playback seeking that scrolls and focuses the video player (including `0s`, repeated clicks, and no-film URL fallback).
+- **Play Tagging & Explosive Play Detection**: Tag timestamp, quarter, down, distance, formation, play type (`RUN`, `PASS`, `PLAY_ACTION`), yards gained (including negative yardage via direct `-` typing or `ArrowUp`/`ArrowDown` stepping, with leading-zero normalization across numeric inputs), and arbitrary polymorphic `customTags` via the dynamic key/value tag builder with common football key presets (`hashMark`, `personnelPackage`, `coverageShell`, `front`, `motion`, `redZone`, `result`) and removable tag chips. Plays of `15+` yards are automatically flagged `[Explosive]`, and custom tags render inline on the timeline.
+- **MongoDB Tendency Aggregation**: Server-side `$match` → `$unwind` → `$addFields` (`$switch` Down & Distance buckets: `1st & 10`, `Short (1-3)`, `Medium (4-6)`, `Long (7+)`) → `$group` → `$project` → `$sort` pipeline computes play count, average yards per play, and explosive plays per `(Formation, PlayType, Down, DistanceBucket)` with live dual down filtering (`All Downs`, `1st`–`4th`) across both the tendencies table and logged play timeline, backed by compound index `ix_team_date_playtype`.
+- **WCAG 2.2 Level AA Accessibility**: Focus-scoped single-key shortcuts (`R`/`P`/`A` and `Shift+R/P/A`, plus `R — Run` / `P — Pass` / `A — Play Action` option prefixes for open native selects) + global `Alt+Shift+R/P/A`, first-Tab `"Skip to main content"` link, distinct `banner` / `main` / `region` landmarks, keyboard-scrollable tendencies table (`tabIndex={0}`), verified `>= 4.5:1` text and `>= 3.0:1` border/focus contrast, Label in Name (`Delete`, `Remove`), `>= 24×24px` target sizes, and zero horizontal overflow down to `320px`.
 
 ---
 
@@ -37,8 +37,8 @@ This starts three containers in dependency order with health checks:
 
 | Service | Container | URL / Port | Role |
 |---|---|---|---|
-| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 (`film_tagger.games`), auto-seeded on first boot via `seed-mongo.js` + `seed-games.json` |
-| `api` | `hudl-film-api` | `http://localhost:8080` | .NET 10 minimal Web API (`/health` pings MongoDB; creates `ix_team_date_playtype` index on startup) |
+| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 (`film_tagger.games` & `film_tagger.teams`), auto-seeded on first boot via `seed-mongo.js` + `seed-games.json` |
+| `api` | `hudl-film-api` | `http://localhost:8080` | .NET 10 minimal Web API (`/health` pings MongoDB; creates `ix_team_date_playtype` and `ux_teams_teamId` indexes on startup) |
 | `web` | `hudl-film-ui` | `http://localhost:5173` | Nginx serving the production React + Tailwind bundle wired to `http://localhost:8080` |
 
 Verify all containers are healthy:
@@ -120,7 +120,9 @@ For the fastest edit-refresh loop while using real MongoDB persistence:
 | `Alt+Shift+R` | Global (works inside inputs) | Set Play Type to **Run** |
 | `Alt+Shift+P` | Global (works inside inputs) | Set Play Type to **Pass** |
 | `Alt+Shift+A` | Global (works inside inputs) | Set Play Type to **Play Action** |
-| `R` / `P` / `A` | Focused on **Play Type** select only (WCAG 2.1.4) | Set Play Type to **Run** / **Pass** / **Play Action** |
+| `R` / `P` / `A` (or `Shift+R/P/A`) | Focused on **Play Type** select (closed or open dropdown; WCAG 2.1.4) | Set Play Type to **R — Run** / **P — Pass** / **A — Play Action** |
+| `ArrowUp` / `ArrowDown` | Focused on **Yards Gained** spinbutton | Increment / decrement yardage by `1` (supports negative values) |
+| `Enter` | Focused on **Tag Key** / **Tag Value** | Advance to **Tag Value** or queue the custom tag chip without submitting the play |
 
 ---
 
@@ -193,8 +195,8 @@ npm --prefix frontend run test:e2e -- e2e/mobile-responsiveness.spec.ts
 | File | Tests | What It Covers |
 |---|---|---|
 | [`frontend/e2e/game-management.spec.ts`](frontend/e2e/game-management.spec.ts) | 5 | Multi-game switching across teams, `+ New Game` creation + reload persistence, empty-database bootstrapping into first play tag, **Team:** dropdown filtering + `+ New Team` persistence, `Delete Team` confirmation + cascade delete persistence, and `Delete Game` confirmation + tendency recalculation persistence |
-| [`frontend/e2e/film-tagging-and-tendencies.spec.ts`](frontend/e2e/film-tagging-and-tendencies.spec.ts) | 4 | Non-explosive (`14 yds`) vs. explosive (`15 yds`) tagging, `"Saving..."` disabled state, `customTags`, reload persistence, 4th-down filtering, deletion, all YouTube URL formats + inline error recovery, **Jump to Xs** iframe seeking, leading-zero & negative yards input handling, and dynamic polymorphic `customTags` creation, removal, and reload persistence |
-| [`frontend/e2e/keyboard-and-accessibility.spec.ts`](frontend/e2e/keyboard-and-accessibility.spec.ts) | 4 | First-Tab visible Skip link → `#main-content` focus, focus-scoped `R/P/A` + global `Alt+Shift+R/P/A`, full keyboard-only play tagging without mouse clicks, and live Chromium `axe-core` WCAG 2.2 AA scans (including real CSS `color-contrast` and 320px `scrollable-region-focusable`) across 5 states |
+| [`frontend/e2e/film-tagging-and-tendencies.spec.ts`](frontend/e2e/film-tagging-and-tendencies.spec.ts) | 4 | Non-explosive (`14 yds`) vs. explosive (`15 yds`) tagging, `"Saving..."` disabled state, `customTags`, reload persistence, 4th-down filtering, deletion, all YouTube URL formats + inline error recovery, **Jump to Xs** iframe seeking + scroll-into-view, leading-zero & negative yards input handling, and dynamic polymorphic `customTags` creation, removal, and reload persistence |
+| [`frontend/e2e/keyboard-and-accessibility.spec.ts`](frontend/e2e/keyboard-and-accessibility.spec.ts) | 4 | First-Tab visible Skip link → `#main-content` focus, focus-scoped `R/P/A` & `Shift+R/P/A` + global `Alt+Shift+R/P/A`, full keyboard-only play tagging without mouse clicks, and live Chromium `axe-core` WCAG 2.2 AA scans (including real CSS `color-contrast` and 320px `scrollable-region-focusable`) across 5 states |
 | [`frontend/e2e/error-handling.spec.ts`](frontend/e2e/error-handling.spec.ts) | 7 | `GET /api/games` 503 + Retry recovery, `POST /api/games` 500 + retry, `POST /events` 500 without timeline corruption, `DELETE` 500 vs. graceful `404`, tendencies 500 recovery, `DELETE /api/teams` 500 + retry, and `DELETE /api/games/{id}` 500 + retry |
 | [`frontend/e2e/mobile-responsiveness.spec.ts`](frontend/e2e/mobile-responsiveness.spec.ts) | 6 | Zero horizontal overflow (`scrollWidth <= innerWidth`), vertical mobile stacking, ~16:9 video sizing, bounded table scroll, and `>= 24×24px` rendered bounding boxes at `320px`, `375px`, and `390px`; mobile interactive tagging flow at `375px`; and `768px` tablet / `1280px` desktop 4-column responsive grids |
 
@@ -210,10 +212,14 @@ hudl-game-film-tagger/
 │   ├── HudlFilmTagger.slnx                    # .NET 10 solution file
 │   ├── src/HudlFilmTagger.Api/
 │   │   ├── Program.cs                         # Minimal Web API, MongoDB DI, CORS, /health
-│   │   ├── domain/GameBreakdown.cs            # GameBreakdown, PlayEvent, FormationTendencyDto
+│   │   ├── domain/
+│   │   │   ├── GameBreakdown.cs               # GameBreakdown, PlayEvent, FormationTendencyDto
+│   │   │   ├── Team.cs                        # Team document & CreateTeamRequest DTO
+│   │   │   └── YouTubeUrlValidator.cs         # Strict YouTube URL / 11-char ID normalization
 │   │   ├── Infrastructure/
 │   │   │   ├── GameBreakdownRepository.cs     # MongoDB CRUD & tendency aggregation pipeline
-│   │   │   └── MongoIndexInitializer.cs       # Startup IHostedService for compound index
+│   │   │   ├── TeamRepository.cs              # Team persistence, merge listing & cascade delete
+│   │   │   └── MongoIndexInitializer.cs       # Startup IHostedService for MongoDB indexes
 │   │   ├── Data/
 │   │   │   ├── seed-games.json                # Extended JSON ($oid / $date) seed dataset
 │   │   │   └── seed-mongo.js                  # mongosh init script for /docker-entrypoint-initdb.d/
@@ -226,9 +232,10 @@ hudl-game-film-tagger/
     ├── Dockerfile & nginx.conf                # Multi-stage Node 22 + Nginx 1.27 SPA build
     ├── vite.config.ts / vitest.config.ts / playwright.config.ts
     ├── src/
-    │   ├── App.tsx (+ App.test.tsx)           # Game selector, + New Game form, API state
+    │   ├── App.tsx (+ App.test.tsx)           # Team/game selectors, + New Team/Game, delete confirms
     │   ├── api/filmTaggerApi.ts (+ .test.ts)  # Typed REST client for backend endpoints
-    │   ├── components/FilmTimelineTagger.tsx (+ .test.tsx) # Video, tagger, tendencies, timeline
+    │   ├── components/FilmTimelineTagger.tsx (+ .test.tsx) # Video, tagger, customTags, tendencies, timeline
+    │   ├── utils/youtube.ts                   # Strict client-side YouTube URL / video ID parser
     │   ├── styles/wcagContrast.test.ts        # Automated WCAG 2.1 luminance contrast tests
     │   ├── test/accessibility.test.tsx        # Automated axe-core WCAG 2.2 A/AA tests
     │   └── index.css                          # Tailwind CSS v4 + dark base layer
@@ -240,3 +247,13 @@ hudl-game-film-tagger/
         ├── error-handling.spec.ts
         └── mobile-responsiveness.spec.ts
 ```
+
+---
+
+## What's Next
+
+1. **Modularize Frontend State & Components**: Introduce a `FilmTaggerContext` provider for shared domain state (games, teams, tendencies, and mutually exclusive header panels), consolidate play-tagging draft state with `useReducer`, and extract focused subcomponents (`HeaderBar`, `NewTeamForm`, `NewGameForm`, `DeleteConfirmBanner`, `FilmPlayerBar`, `PlayTaggerForm`, `CustomTagsBuilder`, `TendenciesTable`, and `PlayTimeline`) with dedicated unit, component, and accessibility tests.
+2. **Live YouTube Player API & Auto-Timestamp Capture**: Integrate the YouTube IFrame Player API to capture the video's current playback second directly into **Timestamp (sec)**, seek seamlessly without reloading the iframe, and add keyboard playback controls (`±5s` skip and play/pause).
+3. **Inline Play Editing**: Add `PATCH /api/games/{gameId}/events/{eventId}` and inline timeline edit controls so coaches can update formations, yardage, play types, and polymorphic `customTags` on logged plays without deleting and re-creating them.
+4. **Custom Tag Filtering & Scouting Analytics**: Extend the MongoDB tendency aggregation pipeline and UI filters to slice opponent tendencies and the play timeline by polymorphic `customTags` (such as `coverageShell`, `hashMark`, `personnelPackage`, or `redZone`).
+5. **Visual Tendency Charts & Scouting Summary**: Pair the tabular breakdown with WCAG-accessible visual charts (Run vs. Pass split, yards per play by formation, and explosive-play rate across Down & Distance buckets).
