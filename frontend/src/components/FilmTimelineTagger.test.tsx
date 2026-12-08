@@ -135,7 +135,7 @@ describe("FilmTimelineTagger", () => {
       const player = await screen.findByTitle("YouTube game film player");
       expect(player).toHaveAttribute(
         "src",
-        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0"
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0&playsinline=1"
       );
       expect(player).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
       expect(urlInput).toHaveAttribute("aria-invalid", "false");
@@ -249,7 +249,7 @@ describe("FilmTimelineTagger", () => {
     await user.click(await screen.findByRole("button", { name: "Jump to 49s" }));
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=49&autoplay=1"
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=49&autoplay=1&playsinline=1"
     );
 
     const deleteButton = await screen.findByRole("button", { name: "Delete play at 49 seconds" });
@@ -439,7 +439,7 @@ describe("FilmTimelineTagger", () => {
     expect(onSaveFilmUrl).toHaveBeenCalledWith("https://youtu.be/XQidK23zSPU");
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Loaded and saved YouTube game film (XQidK23zSPU)."

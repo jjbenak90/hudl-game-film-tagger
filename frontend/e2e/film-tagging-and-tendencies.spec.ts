@@ -97,14 +97,14 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     // Default embed loaded
     await expect(iframe).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0&playsinline=1"
     );
 
     // Jump to play timestamp updates iframe src with start & autoplay=1
     await page.getByRole("button", { name: "Jump to 92s" }).click();
     await expect(iframe).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=92&autoplay=1"
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=92&autoplay=1&playsinline=1"
     );
 
     // All valid YouTube formats parse cleanly
@@ -119,7 +119,7 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
       await loadBtn.click();
       await expect(iframe).toHaveAttribute(
         "src",
-        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0"
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0&playsinline=1"
       );
       await expect(urlInput).toHaveAttribute("aria-invalid", "false");
     }
@@ -141,14 +141,14 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await loadBtn.click();
     await expect(iframe).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
 
     // Reloading the page retains the saved YouTube film URL for this game
     await page.reload();
     await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
   });
 });

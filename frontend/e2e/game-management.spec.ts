@@ -47,7 +47,7 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByRole("cell", { name: "Trips Right" })).not.toBeVisible();
     await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
 
     // Open + New Game form, verify aria-expanded, and create a brand-new game (reusing a YouTube URL is allowed)
@@ -70,7 +70,7 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByText(/LINCOLN-EAST vs\. Bellevue West.*Live MongoDB API/)).toBeVisible();
     await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
     await expect(
       page.getByRole("cell", { name: "No plays match the current down filter." })
@@ -85,7 +85,7 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByText(/LINCOLN-EAST vs\. Bellevue West.*Live MongoDB API/)).toBeVisible();
     await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
   });
 
@@ -166,7 +166,7 @@ test.describe("Game management & multi-game switching", () => {
     await expect(page.getByRole("cell", { name: "Pistol Strong" })).toBeVisible();
     await expect(page.getByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0&playsinline=1"
     );
 
     // Add a brand-new team via + New Team

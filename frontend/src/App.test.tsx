@@ -404,7 +404,7 @@ describe("App (live API integration)", () => {
     // Game 1 starts with its saved filmUrl
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0&playsinline=1"
     );
 
     // Update Game 1's filmUrl via Load Film
@@ -422,14 +422,14 @@ describe("App (live API integration)", () => {
     await user.selectOptions(gameSelect, secondGame.id);
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
 
     // Switch back to Game 1 -> shows updated saved filmUrl
     await user.selectOptions(gameSelect, SEEDED_GAME.id);
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0&playsinline=1"
     );
 
     // Create a game with an invalid film URL -> inline error; then reuse Game 2's URL -> succeeds
@@ -471,7 +471,7 @@ describe("App (live API integration)", () => {
     });
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
   });
 
@@ -503,7 +503,7 @@ describe("App (live API integration)", () => {
     expect(gameSelect).toHaveValue(westsideGame.id);
     expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
       "src",
-      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0&playsinline=1"
     );
 
     // Toggle + New Team form and verify duplicate team inline error

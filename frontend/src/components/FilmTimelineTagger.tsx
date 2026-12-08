@@ -220,7 +220,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           <iframe
             key={`${videoId}-${seekSeconds}`}
             className="aspect-video w-full"
-            src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekSeconds}&autoplay=${seekSeconds > 0 ? 1 : 0}`}
+            src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekSeconds}&autoplay=${seekSeconds > 0 ? 1 : 0}&playsinline=1`}
             title="YouTube game film player"
             referrerPolicy="strict-origin-when-cross-origin"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -427,22 +427,22 @@ export const FilmTimelineTagger: React.FC<Props> = ({
         </table>
       </div>
 
-        {(totalPlayCount ?? recentPlays.length) > 0 && (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70">
-            <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
-              <h3 className="text-base font-semibold text-white">
-                Logged Play Timeline ({recentPlays.length})
-              </h3>
-            </div>
-                      {recentPlays.length === 0 ? (
-                        <p className="px-4 py-6 text-center text-sm text-slate-400">
-                          No logged plays match the current down filter.
-                        </p>
-                      ) : (
-                        <ul className="divide-y divide-slate-800/80">
-                          {recentPlays.map((play) => {
-                            const sec = Math.floor(play.timestampMs / 1000);
-                            return (
+      {(totalPlayCount ?? recentPlays.length) > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+          <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
+            <h3 className="text-base font-semibold text-white">
+              Logged Play Timeline ({recentPlays.length})
+            </h3>
+          </div>
+          {recentPlays.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-slate-400">
+              No logged plays match the current down filter.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-800/80">
+              {recentPlays.map((play) => {
+                const sec = Math.floor(play.timestampMs / 1000);
+                return (
                   <li
                     key={play.eventId}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
@@ -480,16 +480,16 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                       onClick={() => onDeletePlay(play.eventId)}
                       className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
                     >
-                    Delete
-                  </button>
+                      Delete
+                    </button>
                   </li>
-            );
+                );
               })}
-          </ul>
-        )}
-    </div>
-  )
-}
+            </ul>
+          )}
+        </div>
+      )
+      }
     </section >
   );
 };
