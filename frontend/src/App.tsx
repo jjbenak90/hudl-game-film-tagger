@@ -55,7 +55,7 @@ export function App() {
   const [isCreatingTeam, setIsCreatingTeam] = useState(false);
 
   const [showNewGameForm, setShowNewGameForm] = useState(false);
-  const [newTeamId, setNewTeamId] = useState("LINCOLN-NORTH-VARSITY");
+  const [newTeamId, setNewTeamId] = useState("LINCOLN-NORTH-STAR-VARSITY");
   const [newOpponent, setNewOpponent] = useState("");
   const [newGameDate, setNewGameDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [newFilmUrl, setNewFilmUrl] = useState("");

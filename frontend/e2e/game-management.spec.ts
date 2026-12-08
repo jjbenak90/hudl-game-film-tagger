@@ -152,7 +152,7 @@ test.describe("Game management & multi-game switching", () => {
     await setupStatefulMockApi(page, {
       initialGames,
       initialTeams: [
-        { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+        { teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" },
         { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
       ],
     });

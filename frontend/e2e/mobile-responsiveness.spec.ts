@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const SEEDED_GAMES = [
   {
     id: "67101f40a1b2c3d4e5f60001",
-    teamId: "LINCOLN-NORTH-VARSITY",
+    teamId: "LINCOLN-NORTH-STAR-VARSITY",
     opponent: "Omaha Westside",
     gameDate: "2026-10-16T19:00:00Z",
     sport: "Football",
@@ -155,7 +155,7 @@ async function mockApi(page: Page, options?: { failGames?: boolean }) {
   await page.route("**/api/teams", async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({
-        json: [{ teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" }],
+        json: [{ teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" }],
       });
       return;
     }

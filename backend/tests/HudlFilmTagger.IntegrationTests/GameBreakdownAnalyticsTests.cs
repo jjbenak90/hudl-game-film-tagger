@@ -49,7 +49,7 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
     {
         var game = new GameBreakdown
         {
-            TeamId = "LINCOLN-NORTH-VARSITY",
+            TeamId = "LINCOLN-NORTH-STAR-VARSITY",
             Opponent = "Omaha Westside",
             GameDate = new DateTime(2026, 10, 16, 19, 0, 0, DateTimeKind.Utc)
         };
@@ -76,7 +76,7 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
             Formation = "I-Form", PlayType = "RUN", YardsGained = 4, IsExplosive = false
         });
 
-        var thirdDownTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-VARSITY", downFilter: 3);
+        var thirdDownTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-STAR-VARSITY", downFilter: 3);
 
         Assert.Equal(2, thirdDownTendencies.Count);
 
@@ -256,7 +256,7 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
 
         var teams = games.Select(g => g.TeamId).Distinct().OrderBy(t => t).ToList();
         Assert.Equal(
-            ["CREIGHTON-PREP-VARSITY", "LINCOLN-NORTH-VARSITY", "OMAHA-WESTSIDE-VARSITY"],
+            ["CREIGHTON-PREP-VARSITY", "LINCOLN-NORTH-STAR-VARSITY", "OMAHA-WESTSIDE-VARSITY"],
             teams);
 
         var allEvents = games.SelectMany(g => g.Events).ToList();
@@ -272,8 +272,8 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         Assert.Contains(allEvents, e => e.CustomTags.ContainsKey("motion"));
         Assert.Contains(allEvents, e => e.CustomTags.ContainsKey("redZone"));
 
-        // Verify cross-game situational tendency aggregation for LINCOLN-NORTH-VARSITY (2 games, 15 plays)
-        var lincolnNorthTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-VARSITY");
+        // Verify cross-game situational tendency aggregation for LINCOLN-NORTH-STAR-VARSITY (2 games, 15 plays)
+        var lincolnNorthTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-STAR-VARSITY");
         var tripsRightThirdLong = Assert.Single(
             lincolnNorthTendencies,
             t => t.Formation == "Trips Right" && t.PlayType == "PASS" && t.DownAndDistance == "3rd & Long (7+)");

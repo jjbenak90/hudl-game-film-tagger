@@ -68,7 +68,7 @@ const SEEDED_PLAYS: LoggedPlay[] = [
 
 const SEEDED_GAME: GameBreakdown = {
   id: "67101f40a1b2c3d4e5f60001",
-  teamId: "LINCOLN-NORTH-VARSITY",
+  teamId: "LINCOLN-NORTH-STAR-VARSITY",
   opponent: "Omaha Westside",
   gameDate: "2026-10-16T19:00:00Z",
   sport: "Football",
@@ -102,7 +102,7 @@ describe("WCAG 2.2 Level A & AA automated axe-core checks", () => {
   beforeEach(() => {
     vi.mocked(api.listGames).mockResolvedValue([SEEDED_GAME]);
     vi.mocked(api.listTeams).mockResolvedValue([
-      { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+      { teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" },
     ]);
     vi.mocked(api.getTeamTendencies).mockResolvedValue(SEEDED_TENDENCIES);
   });

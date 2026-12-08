@@ -50,7 +50,7 @@ describe("filmTaggerApi", () => {
   it("createGame posts payload with default Football sport", async () => {
     const created = {
       id: "67101f40a1b2c3d4e5f60002",
-      teamId: "LINCOLN-NORTH-VARSITY",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
       opponent: "Lincoln East",
       gameDate: "2026-10-23T19:00:00Z",
       sport: "Football",
@@ -62,7 +62,7 @@ describe("filmTaggerApi", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await createGame({
-      teamId: "LINCOLN-NORTH-VARSITY",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
       opponent: "Lincoln East",
       gameDate: "2026-10-23T19:00:00Z",
     });
@@ -73,7 +73,7 @@ describe("filmTaggerApi", () => {
     expect(options?.method).toBe("POST");
     expect(JSON.parse(String(options?.body))).toEqual({
       sport: "Football",
-      teamId: "LINCOLN-NORTH-VARSITY",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
       opponent: "Lincoln East",
       gameDate: "2026-10-23T19:00:00Z",
     });
@@ -131,17 +131,17 @@ describe("filmTaggerApi", () => {
       .mockResolvedValueOnce(mockJsonResponse([]));
     vi.stubGlobal("fetch", fetchMock);
 
-    await getTeamTendencies("LINCOLN NORTH");
-    await getTeamTendencies("LINCOLN NORTH", 3);
+    await getTeamTendencies("LINCOLN NORTH STAR");
+    await getTeamTendencies("LINCOLN NORTH STAR", 3);
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      `${API_BASE_URL}/api/teams/LINCOLN%20NORTH/tendencies`,
+      `${API_BASE_URL}/api/teams/LINCOLN%20NORTH%20STAR/tendencies`,
       expect.any(Object)
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      `${API_BASE_URL}/api/teams/LINCOLN%20NORTH/tendencies?down=3`,
+      `${API_BASE_URL}/api/teams/LINCOLN%20NORTH%20STAR/tendencies?down=3`,
       expect.any(Object)
     );
   });

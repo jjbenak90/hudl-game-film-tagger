@@ -23,7 +23,7 @@ vi.mock("./api/filmTaggerApi", async (importOriginal) => {
 
 const SEEDED_GAME: GameBreakdown = {
   id: "67101f40a1b2c3d4e5f60001",
-  teamId: "LINCOLN-NORTH-VARSITY",
+  teamId: "LINCOLN-NORTH-STAR-VARSITY",
   opponent: "Omaha Westside",
   gameDate: "2026-10-16T19:00:00Z",
   sport: "Football",
@@ -82,7 +82,7 @@ describe("App (live API integration)", () => {
   beforeEach(() => {
     vi.mocked(api.listGames).mockResolvedValue([SEEDED_GAME]);
     vi.mocked(api.listTeams).mockResolvedValue([
-      { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+      { teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" },
     ]);
     vi.mocked(api.getTeamTendencies).mockResolvedValue(ALL_TENDENCIES);
   });
@@ -91,7 +91,7 @@ describe("App (live API integration)", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText(/LINCOLN-NORTH-VARSITY vs\. Omaha Westside.*Live MongoDB API/);
+    await screen.findByText(/LINCOLN-NORTH-STAR-VARSITY vs\. Omaha Westside.*Live MongoDB API/);
     expect(
       await screen.findByRole("heading", { name: "Logged Play Timeline (2)" })
     ).toBeInTheDocument();
@@ -106,7 +106,7 @@ describe("App (live API integration)", () => {
 
     await waitFor(() => {
       expect(api.getTeamTendencies).toHaveBeenCalledWith(
-        "LINCOLN-NORTH-VARSITY",
+        "LINCOLN-NORTH-STAR-VARSITY",
         3,
         expect.any(AbortSignal)
       );
@@ -153,7 +153,7 @@ describe("App (live API integration)", () => {
 
     await user.click(await screen.findByRole("button", { name: "Retry" }));
 
-    await screen.findByText(/LINCOLN-NORTH-VARSITY vs\. Omaha Westside.*Live MongoDB API/);
+    await screen.findByText(/LINCOLN-NORTH-STAR-VARSITY vs\. Omaha Westside.*Live MongoDB API/);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -161,7 +161,7 @@ describe("App (live API integration)", () => {
     const user = userEvent.setup();
     const newGame: GameBreakdown = {
       id: "67101f40a1b2c3d4e5f60002",
-      teamId: "LINCOLN-NORTH-VARSITY",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
       opponent: "Lincoln East",
       gameDate: "2026-10-23T19:00:00Z",
       sport: "Football",
@@ -179,14 +179,14 @@ describe("App (live API integration)", () => {
     await waitFor(() => {
       expect(api.createGame).toHaveBeenCalledWith(
         expect.objectContaining({
-          teamId: "LINCOLN-NORTH-VARSITY",
+          teamId: "LINCOLN-NORTH-STAR-VARSITY",
           opponent: "Lincoln East",
           sport: "Football",
         })
       );
     });
 
-    await screen.findByText(/LINCOLN-NORTH-VARSITY vs\. Lincoln East.*Live MongoDB API/);
+    await screen.findByText(/LINCOLN-NORTH-STAR-VARSITY vs\. Lincoln East.*Live MongoDB API/);
     expect(await screen.findByRole("combobox", { name: "Game:" })).toHaveValue(newGame.id);
   });
 
@@ -386,7 +386,7 @@ describe("App (live API integration)", () => {
     const user = userEvent.setup();
     const secondGame: GameBreakdown = {
       id: "67101f40a1b2c3d4e5f60002",
-      teamId: "LINCOLN-NORTH-VARSITY",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
       opponent: "Lincoln East",
       gameDate: "2026-10-23T19:00:00Z",
       sport: "Football",
@@ -449,7 +449,7 @@ describe("App (live API integration)", () => {
 
     vi.mocked(api.createGame).mockResolvedValueOnce({
       id: "67101f40a1b2c3d4e5f60009",
-      teamId: "LINCOLN-NORTH-VARSITY",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
       opponent: "Millard West",
       gameDate: "2026-10-30T19:00:00Z",
       sport: "Football",
@@ -488,7 +488,7 @@ describe("App (live API integration)", () => {
     };
     vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, westsideGame]);
     vi.mocked(api.listTeams).mockResolvedValueOnce([
-      { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+      { teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" },
       { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
     ]);
 

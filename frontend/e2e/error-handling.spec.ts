@@ -34,7 +34,7 @@ test.describe("API error handling and recovery", () => {
     await page.getByRole("button", { name: "Create Game" }).click();
     await expect(page.getByRole("alert")).not.toBeVisible();
     await expect(
-      page.getByText(/LINCOLN-NORTH-VARSITY vs\. Papillion-La Vista.*Live MongoDB API/)
+      page.getByText(/LINCOLN-NORTH-STAR-VARSITY vs\. Papillion-La Vista.*Live MongoDB API/)
     ).toBeVisible();
   });
 
