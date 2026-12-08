@@ -195,4 +195,61 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await page.getByRole("button", { name: "Log Play Tag" }).click();
     await expect(page.getByRole("listitem").first()).toContainText("-12 yds");
   });
+
+  test("adds, removes, and persists arbitrary polymorphic customTags when logging a play", async ({
+    page,
+  }) => {
+    await setupStatefulMockApi(page);
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();
+
+    await page.getByRole("spinbutton", { name: "Timestamp (sec)" }).fill("195");
+    await page.getByRole("spinbutton", { name: "Yards Gained" }).fill("18");
+
+    // 1. Preset key chip -> focuses Tag Value -> Enter adds tag
+    await page.getByRole("button", { name: "coverageShell" }).click();
+    await expect(page.getByRole("textbox", { name: "Tag Value" })).toBeFocused();
+    await page.keyboard.type("Cover 3");
+    await page.keyboard.press("Enter");
+
+    const queuedTags = page.getByRole("group", { name: "Queued custom tags" });
+    await expect(queuedTags).toContainText("coverageShell: Cover 3");
+
+    // 2. Arbitrary custom key/value via + Add Tag
+    await page.getByRole("textbox", { name: "Tag Key" }).fill("blitz");
+    await page.getByRole("textbox", { name: "Tag Value" }).fill("Fire Zone");
+    await page.getByRole("button", { name: "+ Add Tag" }).click();
+    await expect(queuedTags).toContainText("blitz: Fire Zone");
+
+    // 3. Add and remove a tag chip before submitting
+    await page.getByRole("button", { name: "hashMark" }).click();
+    await page.keyboard.type("RIGHT");
+    await page.getByRole("button", { name: "+ Add Tag" }).click();
+    await expect(queuedTags).toContainText("hashMark: RIGHT");
+
+    await page.getByRole("button", { name: "Remove hashMark tag" }).click();
+    await expect(queuedTags).not.toContainText("hashMark: RIGHT");
+
+    // 4. Leave a complete pending tag in the inputs and submit directly
+    await page.getByRole("button", { name: "motion" }).click();
+    await page.keyboard.type("Jet Right");
+    await page.getByRole("button", { name: "Log Play Tag" }).click();
+
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
+    await expect(queuedTags).not.toBeVisible();
+
+    const newestPlay = page.getByRole("listitem").first();
+    await expect(newestPlay).toContainText(
+      "coverageShell: Cover 3, blitz: Fire Zone, motion: Jet Right"
+    );
+    await expect(newestPlay).not.toContainText("hashMark: RIGHT");
+
+    // 5. Reload and verify polymorphic customTags persisted
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
+    await expect(page.getByRole("listitem").first()).toContainText(
+      "coverageShell: Cover 3, blitz: Fire Zone, motion: Jet Right"
+    );
+  });
 });

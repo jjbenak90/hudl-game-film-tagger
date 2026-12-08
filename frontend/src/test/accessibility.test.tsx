@@ -222,4 +222,33 @@ describe("WCAG 2.2 Level A & AA automated axe-core checks", () => {
     const results = await axe.run(container, WCAG_AA_RUN_OPTIONS);
     expect(results.violations).toEqual([]);
   });
+
+  it("has zero axe WCAG A/AA violations with queued customTags and custom tag validation error shown", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <main>
+        <FilmTimelineTagger
+          gameId="g1"
+          tendencies={SEEDED_TENDENCIES}
+          recentPlays={SEEDED_PLAYS}
+          onTagPlay={vi.fn().mockResolvedValue(undefined)}
+          onDeletePlay={vi.fn()}
+        />
+      </main>
+    );
+
+    await user.click(await screen.findByRole("button", { name: "coverageShell" }));
+    await user.keyboard("Cover 3{Enter}");
+    await screen.findByRole("button", { name: "Remove coverageShell tag" });
+
+    // Trigger custom tag validation error while a queued chip is also rendered
+    await user.click(await screen.findByRole("button", { name: "+ Add Tag" }));
+    expect(await screen.findByRole("textbox", { name: "Tag Key" })).toHaveAttribute(
+      "aria-invalid",
+      "true"
+    );
+
+    const results = await axe.run(container, WCAG_AA_RUN_OPTIONS);
+    expect(results.violations).toEqual([]);
+  });
 });

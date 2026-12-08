@@ -42,6 +42,26 @@ const focusRingClass =
 const fieldLabelClass = "mb-1 block text-xs font-medium text-slate-300";
 const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${focusRingClass}`;
 
+const COMMON_CUSTOM_TAG_KEYS = [
+  "hashMark",
+  "personnelPackage",
+  "coverageShell",
+  "front",
+  "motion",
+  "redZone",
+  "result",
+] as const;
+
+const CUSTOM_TAG_VALUE_PLACEHOLDERS: Record<string, string> = {
+  hashMark: "e.g. LEFT, MIDDLE, RIGHT",
+  personnelPackage: "e.g. 11, 12, 21",
+  coverageShell: "e.g. Cover 3",
+  front: "e.g. 4-3 Over",
+  motion: "e.g. Jet Right",
+  redZone: "e.g. true",
+  result: "e.g. TD, 1st Down",
+};
+
   function normalizeNumericInput(raw: string): string {
     if (raw === "") return "";
       return raw.replace(/^0+(?=\d)/, "");
@@ -85,9 +105,14 @@ const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-95
       const [formation, setFormation] = useState("Trips Right");
       const [playType, setPlayType] = useState("PASS");
       const [yardsGained, setYardsGained] = useState("0");
+      const [customTags, setCustomTags] = useState<Record<string, string>>({});
+      const [tagKeyInput, setTagKeyInput] = useState("");
+      const [tagValueInput, setTagValueInput] = useState("");
+      const [tagError, setTagError] = useState<string | null>(null);
       const [announcement, setAnnouncement] = useState("");
       const [isSubmitting, setIsSubmitting] = useState(false);
       const playTypeSelectRef = useRef<HTMLSelectElement | null>(null);
+      const tagValueInputRef = useRef<HTMLInputElement | null>(null);
 
       const handleNumericChange = (
         e: React.ChangeEvent<HTMLInputElement>,
@@ -189,8 +214,67 @@ const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-95
         }
       };
 
+      const handleSelectPresetKey = (presetKey: string) => {
+        setTagKeyInput(presetKey);
+        if (tagError) setTagError(null);
+        tagValueInputRef.current?.focus();
+      };
+
+      const handleAddCustomTag = () => {
+        const key = tagKeyInput.trim();
+        const val = tagValueInput.trim();
+        if (!key || !val) {
+          const errorText = "Enter both a Tag Key and Tag Value.";
+          setTagError(errorText);
+          setAnnouncement(errorText);
+          return;
+        }
+        setCustomTags((prev) => ({ ...prev, [key]: val }));
+        setTagKeyInput("");
+        setTagValueInput("");
+        setTagError(null);
+        setAnnouncement(`Added custom tag ${key}: ${val}.`);
+      };
+
+      const handleRemoveCustomTag = (key: string) => {
+        setCustomTags((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        setAnnouncement(`Removed custom tag ${key}.`);
+      };
+
+      const handleTagInputKeyDown = (
+        e: React.KeyboardEvent<HTMLInputElement>,
+        field: "key" | "value"
+      ) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (field === "key" && tagKeyInput.trim() && !tagValueInput.trim()) {
+          tagValueInputRef.current?.focus();
+          return;
+        }
+        handleAddCustomTag();
+      };
+
       const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        const pendingKey = tagKeyInput.trim();
+        const pendingVal = tagValueInput.trim();
+        if (Boolean(pendingKey) !== Boolean(pendingVal)) {
+          const errorText = "Enter both a Tag Key and Tag Value, or clear the partial tag before logging.";
+          setTagError(errorText);
+          setAnnouncement(errorText);
+          return;
+        }
+
+        const mergedTags: Record<string, string> = { ...customTags };
+        if (pendingKey && pendingVal) {
+          mergedTags[pendingKey] = pendingVal;
+        }
+        const hasCustomTags = Object.keys(mergedTags).length > 0;
+
         const parsedFilmSeconds = Math.max(0, Number(filmSeconds) || 0);
         const parsedQuarter = Math.min(5, Math.max(1, Math.trunc(Number(quarter) || 1)));
         const parsedDown = Math.min(4, Math.max(1, Math.trunc(Number(down) || 1)));
@@ -208,7 +292,12 @@ const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-95
             playType,
             yardsGained: parsedYardsGained,
             isExplosive: parsedYardsGained >= 15,
+            ...(hasCustomTags ? { customTags: mergedTags } : {}),
           });
+          setCustomTags({});
+          setTagKeyInput("");
+          setTagValueInput("");
+          setTagError(null);
           setAnnouncement(
             `Tagged Q${parsedQuarter} ${parsedDown}&${parsedDistance} ${formation} ${playType} at ${parsedFilmSeconds}s for ${parsedYardsGained} yards.`
           );
@@ -219,6 +308,10 @@ const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-95
           setIsSubmitting(false);
         }
       };
+
+      const tagValuePlaceholder =
+        CUSTOM_TAG_VALUE_PLACEHOLDERS[tagKeyInput.trim()] ?? "e.g. Cover 3";
+      const customTagEntries = Object.entries(customTags);
 
       return (
         <section aria-labelledby="film-tagger-heading" className="space-y-6">
@@ -419,6 +512,114 @@ const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-95
                 >
                   {isSubmitting ? "Saving..." : "Log Play Tag"}
                 </button>
+              </div>
+
+              <div className="col-span-full space-y-2.5 border-t border-slate-800 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+                    Custom Tags (Optional)
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Common custom tag keys"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    {COMMON_CUSTOM_TAG_KEYS.map((presetKey) => (
+                      <button
+                        key={presetKey}
+                        type="button"
+                        onClick={() => handleSelectPresetKey(presetKey)}
+                        className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
+                      >
+                        {presetKey}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                  <div className="min-w-0">
+                    <label htmlFor="custom-tag-key" className={fieldLabelClass}>
+                      Tag Key
+                    </label>
+                    <input
+                      id="custom-tag-key"
+                      type="text"
+                      value={tagKeyInput}
+                      onChange={(e) => {
+                        setTagKeyInput(e.target.value);
+                        if (tagError) setTagError(null);
+                      }}
+                      onKeyDown={(e) => handleTagInputKeyDown(e, "key")}
+                      placeholder="e.g. coverageShell"
+                      aria-invalid={Boolean(tagError && !tagKeyInput.trim())}
+                      aria-describedby={tagError ? "custom-tag-error" : undefined}
+                      className={`w-full rounded-lg border bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${tagError && !tagKeyInput.trim() ? "border-red-400" : "border-slate-500"} ${focusRingClass}`}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="custom-tag-value" className={fieldLabelClass}>
+                      Tag Value
+                    </label>
+                    <input
+                      ref={tagValueInputRef}
+                      id="custom-tag-value"
+                      type="text"
+                      value={tagValueInput}
+                      onChange={(e) => {
+                        setTagValueInput(e.target.value);
+                        if (tagError) setTagError(null);
+                      }}
+                      onKeyDown={(e) => handleTagInputKeyDown(e, "value")}
+                      placeholder={tagValuePlaceholder}
+                      aria-invalid={Boolean(tagError && !tagValueInput.trim())}
+                      aria-describedby={tagError ? "custom-tag-error" : undefined}
+                      className={`w-full rounded-lg border bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${tagError && !tagValueInput.trim() ? "border-red-400" : "border-slate-500"} ${focusRingClass}`}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleAddCustomTag}
+                    className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
+                  >
+                    + Add Tag
+                  </button>
+                </div>
+
+                {tagError && (
+                  <p id="custom-tag-error" className="text-xs font-medium text-red-300">
+                    {tagError}
+                  </p>
+                )}
+
+                {customTagEntries.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Queued custom tags"
+                    className="flex flex-wrap gap-2"
+                  >
+                    {customTagEntries.map(([key, val]) => (
+                      <span
+                        key={key}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/90 py-1 pl-2.5 pr-1 text-xs text-slate-100"
+                      >
+                        <span className="break-all font-medium text-slate-100">
+                          <span className="text-orange-300">{key}:</span> {val}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCustomTag(key)}
+                          aria-label={`Remove ${key} tag`}
+                          className={`min-h-8 rounded-md border border-slate-500 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
+                        >
+                          Remove
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </form>
 

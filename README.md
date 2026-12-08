@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Under Construction:** This application is still under active development. Features, API contracts, and data schemas may change.
 
-A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **79 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
+A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **82 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
 
 > [!NOTE]
 > This application was created with the help of AI.
@@ -14,7 +14,7 @@ A full-stack sports game-film breakdown and opponent tendency analytics web appl
 
 - **Team & Game Breakdown Management**: Filter games by team via the **Team:** dropdown, add persisted teams (`+ New Team`, backed by MongoDB `film_tagger.teams` with unique `teamId` index `ux_teams_teamId`), create games (`+ New Game`), switch across teams/games via header selectors, and handle empty-database or empty-team onboarding cleanly.
 - **YouTube Film Player & Seeking**: Privacy-enhanced `youtube-nocookie.com` embeds supporting `watch?v=`, `youtu.be/`, `/embed/`, `/shorts/`, and raw 11-character video IDs with strict client & server validation, per-game MongoDB `filmUrl` persistence (shared URLs allowed across games), inline error feedback, and one-click **Jump to Xs** playback seeking.
-- **Play Tagging & Explosive Play Detection**: Tag timestamp, quarter, down, distance, formation, play type (`RUN`, `PASS`, `PLAY_ACTION`), and yards gained. Plays of `15+` yards are automatically flagged `[Explosive]`, and polymorphic `customTags` (`hashMark`, `personnelPackage`, `coverageShell`) render inline on the timeline.
+- **Play Tagging & Explosive Play Detection**: Tag timestamp, quarter, down, distance, formation, play type (`RUN`, `PASS`, `PLAY_ACTION`), yards gained (including negative yardage), and arbitrary polymorphic `customTags` via the dynamic key/value tag builder with common football key presets (`hashMark`, `personnelPackage`, `coverageShell`, `front`, `motion`, `redZone`, `result`) and removable tag chips. Plays of `15+` yards are automatically flagged `[Explosive]`, and custom tags render inline on the timeline.
 - **MongoDB Tendency Aggregation**: Server-side `$match` → `$unwind` → `$addFields` (`$switch` Down & Distance buckets: `1st & 10`, `Short (1-3)`, `Medium (4-6)`, `Long (7+)`) → `$group` → `$project` → `$sort` pipeline computes play count, average yards per play, and explosive plays per `(Formation, PlayType, Down, DistanceBucket)` with live down filtering (`All Downs`, `1st`–`4th`), backed by compound index `ix_team_date_playtype`.
 - **WCAG 2.2 Level AA Accessibility**: Focus-scoped single-key shortcuts (`R`/`P`/`A`) + global `Alt+Shift+R/P/A`, first-Tab `"Skip to main content"` link, distinct `banner` / `main` / `region` landmarks, keyboard-scrollable tendencies table (`tabIndex={0}`), verified `>= 4.5:1` text and `>= 3.0:1` border/focus contrast, Label in Name (`Delete`), `>= 24×24px` target sizes, and zero horizontal overflow down to `320px`.
 
@@ -143,7 +143,7 @@ For the fastest edit-refresh loop while using real MongoDB persistence:
 
 ---
 
-## Test Suite Inventory (79 Automated Tests)
+## Test Suite Inventory (82 Automated Tests)
 
 ### 1. Backend Integration Tests — **13 tests** (xUnit + `Testcontainers.MongoDb` + `WebApplicationFactory`)
 Requires Docker running (spins up an ephemeral `mongo:7.0` container automatically; never touches your local `hudl-film-mongo` database).
@@ -157,7 +157,7 @@ dotnet test backend/HudlFilmTagger.slnx
 | [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) | 6 | Compound index creation (`ix_team_date_playtype`), 3rd-down filtered aggregation, unfiltered aggregation ordering & empty downs, `GetGamesAsync` team filtering & descending date order, `GetGameByIdAsync` / `AppendPlayEventAsync` / `DeletePlayEventAsync` with `customTags` and malformed `ObjectId` guards, and Extended JSON `seed-games.json` ingestion & multi-team/multi-down aggregation |
 | [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs) | 7 | `GET /health`, full HTTP CRUD + tendencies lifecycle (`POST /api/games`, `GET`, `DELETE /api/games/{gameId}`, `POST /events` with auto `eventId` & `isExplosive`, `?down=3`/`?down=4`, `DELETE` `204`/`404`, direct Testcontainer DB verification), CORS header for `http://localhost:5173`, `filmUrl` creation/normalization/sharing/PATCH updates/clearing/validation, and `GET`/`POST`/`DELETE /api/teams` creation, deduplication (`409`), game-team merging, and cascade deletion |
 
-### 2. Frontend Unit, Component & Accessibility Tests — **41 tests** (Vitest + Testing Library + `axe-core`)
+### 2. Frontend Unit, Component & Accessibility Tests — **43 tests** (Vitest + Testing Library + `axe-core`)
 Runs fast offline in `jsdom` (no Docker needed).
 
 ```powershell
@@ -171,15 +171,15 @@ npm --prefix frontend run build        # tsc -b + Vite production bundle
 |---|---|---|
 | [`frontend/src/api/filmTaggerApi.test.ts`](frontend/src/api/filmTaggerApi.test.ts) | 10 | `listGames`, `createGame`, `deleteGame` (`204`/`404`/500), `listTeams`, `createTeam`, `deleteTeam` (`204`/`404`/500), `updateGameFilmUrl` (`PATCH`), `appendPlayEvent`, `deletePlayEvent` (`204`/`404`/500), `getTeamTendencies` URL encoding & query params, `AbortSignal`, and HTTP error formatting |
 | [`frontend/src/App.test.tsx`](frontend/src/App.test.tsx) | 12 | Live API loading, **Team:** dropdown filtering, `+ New Team` creation with duplicate validation, `Delete Team` confirmation + cascade delete, `Delete Game` confirmation + tendency refresh, down filtering (tendencies + timeline), error alert + `Retry` recovery, `+ New Game` creation/toggle + optional `filmUrl` validation + `aria-expanded`/`aria-controls`, per-game `filmUrl` switching & persistence, tagging & deleting plays, empty-games state, top-level `banner`/`main`/`region` landmarks + first-Tab skip link, zero inline styles, and WCAG AA contrast/focus/reflow/target-size classes |
-| [`frontend/src/components/FilmTimelineTagger.test.tsx`](frontend/src/components/FilmTimelineTagger.test.tsx) | 9 | Focus-scoped `R/P/A` + global `Alt+Shift+R/P/A` (WCAG 2.1.4) without hijacking typing or `Ctrl`/`Meta` shortcuts, all 4 YouTube URL formats + raw ID + inline `aria-invalid`/`aria-describedby` validation, `initialFilmUrl` + `onSaveFilmUrl` persistence & error states, numeric leading-zero normalization & blur fallbacks, form submission (`timestampMs`, `isExplosive`, `"Saving..."` disabled state, error status), `customTags`, empty-filter timeline state, timestamp jumping, `aria-busy`, Label in Name (`Delete`), zero inline styles, and target-size/focus classes |
-| [`frontend/src/test/accessibility.test.tsx`](frontend/src/test/accessibility.test.tsx) | 8 | Automated `axe-core` WCAG 2.0/2.1/2.2 Level A & AA scans (0 violations) across loaded App, expanded `+ New Game`, expanded `+ New Team`, expanded `Delete Team` and `Delete Game` confirmations, API error alert, empty-games state, and invalid YouTube URL + updating tendencies |
+| [`frontend/src/components/FilmTimelineTagger.test.tsx`](frontend/src/components/FilmTimelineTagger.test.tsx) | 10 | Focus-scoped `R/P/A` + global `Alt+Shift+R/P/A` (WCAG 2.1.4) without hijacking typing or `Ctrl`/`Meta` shortcuts, all 4 YouTube URL formats + raw ID + inline `aria-invalid`/`aria-describedby` validation, `initialFilmUrl` + `onSaveFilmUrl` persistence & error states, numeric leading-zero & negative yards normalization + blur fallbacks, dynamic polymorphic `customTags` builder (presets, validation, removal, pending tag merge, hotkey safety), form submission (`timestampMs`, `isExplosive`, `"Saving..."` disabled state, error status), empty-filter timeline state, timestamp jumping, `aria-busy`, Label in Name (`Delete`, `Remove`), zero inline styles, and target-size/focus classes |
+| [`frontend/src/test/accessibility.test.tsx`](frontend/src/test/accessibility.test.tsx) | 9 | Automated `axe-core` WCAG 2.0/2.1/2.2 Level A & AA scans (0 violations) across loaded App, expanded `+ New Game`, expanded `+ New Team`, expanded `Delete Team` and `Delete Game` confirmations, API error alert, empty-games state, invalid YouTube URL + updating tendencies, and queued `customTags` + custom tag validation error |
 | [`frontend/src/styles/wcagContrast.test.ts`](frontend/src/styles/wcagContrast.test.ts) | 2 | Exact OKLCH → linear sRGB WCAG 2.1 relative luminance calculations asserting `>= 4.5:1` for all 14 text pairs (SC 1.4.3) and `>= 3.0:1` for all 7 UI border/focus pairs (SC 1.4.11 & 2.4.7) |
 
-### 3. Frontend E2E Tests — **25 tests** (Playwright in Real Chromium)
+### 3. Frontend E2E Tests — **26 tests** (Playwright in Real Chromium)
 Automatically starts Vite on `127.0.0.1:4173` and uses a stateful in-memory API route mock (no Docker needed).
 
 ```powershell
-# Run all 25 E2E tests headless
+# Run all 26 E2E tests headless
 npm --prefix frontend run test:e2e
 
 # Launch Playwright's interactive visual Test Explorer UI
@@ -193,7 +193,7 @@ npm --prefix frontend run test:e2e -- e2e/mobile-responsiveness.spec.ts
 | File | Tests | What It Covers |
 |---|---|---|
 | [`frontend/e2e/game-management.spec.ts`](frontend/e2e/game-management.spec.ts) | 5 | Multi-game switching across teams, `+ New Game` creation + reload persistence, empty-database bootstrapping into first play tag, **Team:** dropdown filtering + `+ New Team` persistence, `Delete Team` confirmation + cascade delete persistence, and `Delete Game` confirmation + tendency recalculation persistence |
-| [`frontend/e2e/film-tagging-and-tendencies.spec.ts`](frontend/e2e/film-tagging-and-tendencies.spec.ts) | 3 | Non-explosive (`14 yds`) vs. explosive (`15 yds`) tagging, `"Saving..."` disabled state, `customTags`, reload persistence, 4th-down filtering, deletion, all YouTube URL formats + inline error recovery, **Jump to Xs** iframe seeking, and leading-zero stripping on numeric inputs |
+| [`frontend/e2e/film-tagging-and-tendencies.spec.ts`](frontend/e2e/film-tagging-and-tendencies.spec.ts) | 4 | Non-explosive (`14 yds`) vs. explosive (`15 yds`) tagging, `"Saving..."` disabled state, `customTags`, reload persistence, 4th-down filtering, deletion, all YouTube URL formats + inline error recovery, **Jump to Xs** iframe seeking, leading-zero & negative yards input handling, and dynamic polymorphic `customTags` creation, removal, and reload persistence |
 | [`frontend/e2e/keyboard-and-accessibility.spec.ts`](frontend/e2e/keyboard-and-accessibility.spec.ts) | 4 | First-Tab visible Skip link → `#main-content` focus, focus-scoped `R/P/A` + global `Alt+Shift+R/P/A`, full keyboard-only play tagging without mouse clicks, and live Chromium `axe-core` WCAG 2.2 AA scans (including real CSS `color-contrast` and 320px `scrollable-region-focusable`) across 5 states |
 | [`frontend/e2e/error-handling.spec.ts`](frontend/e2e/error-handling.spec.ts) | 7 | `GET /api/games` 503 + Retry recovery, `POST /api/games` 500 + retry, `POST /events` 500 without timeline corruption, `DELETE` 500 vs. graceful `404`, tendencies 500 recovery, `DELETE /api/teams` 500 + retry, and `DELETE /api/games/{id}` 500 + retry |
 | [`frontend/e2e/mobile-responsiveness.spec.ts`](frontend/e2e/mobile-responsiveness.spec.ts) | 6 | Zero horizontal overflow (`scrollWidth <= innerWidth`), vertical mobile stacking, ~16:9 video sizing, bounded table scroll, and `>= 24×24px` rendered bounding boxes at `320px`, `375px`, and `390px`; mobile interactive tagging flow at `375px`; and `768px` tablet / `1280px` desktop 4-column responsive grids |

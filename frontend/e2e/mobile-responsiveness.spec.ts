@@ -279,6 +279,8 @@ for (const vp of MOBILE_VIEWPORTS) {
         page.getByRole("button", { name: "+ New Game" }),
         loadBtn,
         logBtn,
+        page.getByRole("button", { name: "hashMark" }),
+        page.getByRole("button", { name: "+ Add Tag" }),
         page.getByRole("button", { name: "Jump to 145s" }),
         page.getByRole("button", { name: "Delete play at 145 seconds" }),
       ];

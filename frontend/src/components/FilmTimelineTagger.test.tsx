@@ -340,6 +340,10 @@ describe("FilmTimelineTagger", () => {
     const formationInput = await screen.findByRole("textbox", { name: "Formation" });
     const playTypeSelect = await screen.findByRole("combobox", { name: /Play Type/i });
     const yardsInput = await screen.findByRole("spinbutton", { name: "Yards Gained" });
+    const tagKeyInput = await screen.findByRole("textbox", { name: "Tag Key" });
+    const tagValueInput = await screen.findByRole("textbox", { name: "Tag Value" });
+    const addTagBtn = await screen.findByRole("button", { name: "+ Add Tag" });
+    const presetKeyBtn = await screen.findByRole("button", { name: "coverageShell" });
     const logBtn = await screen.findByRole("button", { name: "Log Play Tag" });
     const jumpBtn = await screen.findByRole("button", { name: "Jump to 49s" });
     const deleteBtn = await screen.findByRole("button", { name: "Delete play at 49 seconds" });
@@ -371,6 +375,8 @@ describe("FilmTimelineTagger", () => {
       formationInput,
       playTypeSelect,
       yardsInput,
+      tagKeyInput,
+      tagValueInput,
     ]) {
       expect(control).toHaveClass(
         "placeholder:text-slate-400",
@@ -386,6 +392,8 @@ describe("FilmTimelineTagger", () => {
 
     // All action buttons enforce >= 24px target size, AA borders, and visible focus outlines
     expect(loadBtn).toHaveClass("min-h-9", "border-slate-500", "focus-visible:outline-orange-400");
+    expect(addTagBtn).toHaveClass("min-h-9", "border-slate-500", "focus-visible:outline-orange-400");
+    expect(presetKeyBtn).toHaveClass("min-h-8", "border-slate-500", "focus-visible:outline-orange-400");
     expect(jumpBtn).toHaveClass(
       "min-h-8",
       "border-orange-400/70",
@@ -532,5 +540,93 @@ describe("FilmTimelineTagger", () => {
     expect(onTagPlay).toHaveBeenCalledWith(
       expect.objectContaining({ timestampMs: 0, yardsGained: -8, isExplosive: false })
     );
+  });
+
+  it("supports building, validating, removing, and submitting polymorphic customTags without triggering Play Type hotkeys", async () => {
+    const user = userEvent.setup();
+    const onTagPlay = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={[]}
+        onTagPlay={onTagPlay}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    const playTypeSelect = await screen.findByRole("combobox", { name: /Play Type/i });
+    const tagKeyInput = await screen.findByRole("textbox", { name: "Tag Key" });
+    const tagValueInput = await screen.findByRole("textbox", { name: "Tag Value" });
+    const addTagBtn = await screen.findByRole("button", { name: "+ Add Tag" });
+    const logPlayBtn = await screen.findByRole("button", { name: "Log Play Tag" });
+
+    // Empty + Add Tag surfaces accessible inline validation error
+    await user.click(addTagBtn);
+    expect(tagKeyInput).toHaveAttribute("aria-invalid", "true");
+    expect(tagValueInput).toHaveAttribute("aria-invalid", "true");
+    expect(tagKeyInput).toHaveAccessibleDescription("Enter both a Tag Key and Tag Value.");
+
+    // Preset key button populates Tag Key, clears error, and focuses Tag Value
+    await user.click(await screen.findByRole("button", { name: "coverageShell" }));
+    expect(tagKeyInput).toHaveValue("coverageShell");
+    expect(tagKeyInput).toHaveAttribute("aria-invalid", "false");
+    expect(tagValueInput).toHaveFocus();
+
+    // Typing letters including r/p/a into Tag Value must not hijack Play Type (WCAG 2.1.4)
+    await user.keyboard("Cover 3 Press{Enter}");
+    expect(playTypeSelect).toHaveValue("PASS");
+    expect(tagKeyInput).toHaveValue("");
+    expect(tagValueInput).toHaveValue("");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Added custom tag coverageShell: Cover 3 Press."
+    );
+
+    // Add a second custom tag via + Add Tag, then add & remove a third tag
+    await user.type(tagKeyInput, "hashMark");
+    await user.type(tagValueInput, "RIGHT");
+    await user.click(addTagBtn);
+
+    await user.type(tagKeyInput, "personnelPackage");
+    await user.type(tagValueInput, "11");
+    await user.click(addTagBtn);
+
+    const queuedGroup = await screen.findByRole("group", { name: "Queued custom tags" });
+    expect(queuedGroup).toHaveTextContent("coverageShell: Cover 3 Press");
+    expect(queuedGroup).toHaveTextContent("hashMark: RIGHT");
+    expect(queuedGroup).toHaveTextContent("personnelPackage: 11");
+
+    const removeHashBtn = await screen.findByRole("button", { name: "Remove hashMark tag" });
+    expect(removeHashBtn).toHaveTextContent("Remove");
+    await user.click(removeHashBtn);
+    expect(queuedGroup).not.toHaveTextContent("hashMark: RIGHT");
+    expect(await screen.findByRole("status")).toHaveTextContent("Removed custom tag hashMark.");
+
+    // Partial pending tag blocks submit with clear inline error instead of silently dropping it
+    await user.type(tagKeyInput, "blitz");
+    await user.click(logPlayBtn);
+    expect(onTagPlay).not.toHaveBeenCalled();
+    expect(tagValueInput).toHaveAttribute("aria-invalid", "true");
+    expect(tagValueInput).toHaveAccessibleDescription(
+      "Enter both a Tag Key and Tag Value, or clear the partial tag before logging."
+    );
+
+    // Completing the pending tag and clicking Log Play Tag merges it with queued tags and resets state
+    await user.type(tagValueInput, "Fire Zone");
+    await user.click(logPlayBtn);
+
+    expect(onTagPlay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customTags: {
+          coverageShell: "Cover 3 Press",
+          personnelPackage: "11",
+          blitz: "Fire Zone",
+        },
+      })
+    );
+    expect(screen.queryByRole("group", { name: "Queued custom tags" })).not.toBeInTheDocument();
+    expect(tagKeyInput).toHaveValue("");
+    expect(tagValueInput).toHaveValue("");
   });
 });
