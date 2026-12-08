@@ -11,9 +11,16 @@
   - Full Docker stack: `docker compose up -d --build`
 
 ## Git, Workflow & Definition of Done
-- Use **Conventional Commits** (`feat(...)`, `fix(...)`, `test(...)`, `style(...)`, `chore(...)`, `docs(...)`).
-- Always wait for explicit user approval before running `git push`.
+- Use **Conventional Commits** (`feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`, `style(...)`, `chore(...)`, `docs(...)`).
+- Always wait for explicit user approval before running `git commit` or `git push`.
+- When splitting a large change or stash into multiple commits, propose the commit plan first and wait for explicit approval before staging or committing.
 - Keep changes and commits atomic and focused on the requested item rather than batching unrelated changes.
+- **Comprehensive Tests Required on Every Code Commit**: Every code commit (excluding documentation-only `docs(...)` commits) must include comprehensive automated tests at **every layer of the stack affected by the change**:
+  - **Unit tests**: Pure helpers, reducers, validators, utilities, and API clients.
+  - **React component & context tests**: Component rendering, state transitions, hooks/providers, user interactions, and edge/error states (Vitest + Testing Library).
+  - **Backend integration tests**: Repository/MongoDB queries, indexes, aggregation pipelines, HTTP endpoints, status codes, and validation (xUnit + Testcontainers + `WebApplicationFactory`).
+  - **End-to-end (E2E) tests**: Real Chromium user flows, persistence across reload, error recovery, and responsive layouts (Playwright).
+  - **Accessibility & visual/contrast tests**: Automated `axe-core` WCAG 2.2 AA scans (jsdom and live Chromium), keyboard navigation/shortcuts, focus management, ARIA states, and WCAG contrast ratio checks (`wcagContrast.test.ts`), plus any other applicable test types (e.g., security, edge-case, or regression tests).
 - **Verification Gate**: Before proposing a commit, run the relevant checks:
   - Frontend changes: `npm --prefix frontend run lint`, `build`, `test`, and `test:e2e`.
   - Backend changes: `dotnet test backend/HudlFilmTagger.slnx`.
