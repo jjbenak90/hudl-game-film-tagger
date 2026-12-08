@@ -123,6 +123,9 @@ public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
         var tendency = Assert.Single(thirdDownTendencies);
         Assert.Equal("Trips Right", tendency.Formation);
         Assert.Equal("PASS", tendency.PlayType);
+        Assert.Equal(3, tendency.Down);
+        Assert.Equal("Medium (4-6)", tendency.DistanceBucket);
+        Assert.Equal("3rd & Medium (4-6)", tendency.DownAndDistance);
         Assert.Equal(1, tendency.PlayCount);
         Assert.Equal(20.0, tendency.AvgYardsPerPlay);
         Assert.Equal(1, tendency.ExplosivePlays);

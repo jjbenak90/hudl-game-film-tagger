@@ -15,11 +15,11 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await expect(initialItems.first()).toContainText("hashMark: LEFT, personnelPackage: 11");
     await expect(initialItems.nth(1)).toContainText("coverageShell: Cover 2");
 
-    // Tag a 14-yard play (just below explosive threshold) and check in-flight Saving... state
+    // Tag a 14-yard 1st & 10 play (just below explosive threshold) and check in-flight Saving... state
     await page.getByRole("spinbutton", { name: "Timestamp (sec)" }).fill("160");
     await page.getByRole("spinbutton", { name: "Quarter" }).fill("3");
-    await page.getByRole("spinbutton", { name: "Down" }).fill("2");
-    await page.getByRole("spinbutton", { name: "Distance" }).fill("8");
+    await page.getByRole("spinbutton", { name: "Down" }).fill("1");
+    await page.getByRole("spinbutton", { name: "Distance" }).fill("10");
     await page.getByRole("textbox", { name: "Formation" }).fill("I-Form Right");
     await page.getByRole("combobox", { name: /Play Type/i }).selectOption("RUN");
     await page.getByRole("spinbutton", { name: "Yards Gained" }).fill("14");
@@ -29,19 +29,20 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await expect(page.getByRole("button", { name: "Log Play Tag" })).toBeEnabled();
 
     await expect(page.getByRole("status")).toContainText(
-      "Tagged Q3 2&8 I-Form Right RUN at 160s for 14 yards."
+      "Tagged Q3 1&10 I-Form Right RUN at 160s for 14 yards."
     );
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
     await expect(page.getByRole("listitem").first()).not.toContainText("[Explosive]");
 
-    // I-Form Right | RUN updates to 2 plays, 10.00 avg yards ((6+14)/2), 0 explosive
-    const iFormRow = page.getByRole("row", { name: /I-Form Right/ });
+    // I-Form Right | RUN | 1st & 10 aggregates to 2 plays, 10.00 avg yards ((6+14)/2), 0 explosive
+    const iFormRow = page.getByRole("row", { name: /I-Form Right.*1st & 10/ });
     await expect(iFormRow).toContainText("2");
     await expect(iFormRow).toContainText("10.00");
 
-    // Tag a 15-yard play (exact explosive threshold) on 4th down
+    // Tag a 15-yard play (exact explosive threshold) on 4th & 8 -> 4th & Long (7+)
     await page.getByRole("spinbutton", { name: "Timestamp (sec)" }).fill("210");
     await page.getByRole("spinbutton", { name: "Down" }).fill("4");
+    await page.getByRole("spinbutton", { name: "Distance" }).fill("8");
     await page.getByRole("textbox", { name: "Formation" }).fill("Trips Right");
     await page.getByRole("combobox", { name: /Play Type/i }).selectOption("PASS");
     await page.getByRole("spinbutton", { name: "Yards Gained" }).fill("15");
@@ -54,9 +55,10 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await page.reload();
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (6)" })).toBeVisible();
 
-    // Filter tendencies by 4th Down -> isolates our new 15-yard play
+    // Filter tendencies by 4th Down -> isolates our new 15-yard 4th & Long (7+) play
     const downFilter = page.getByRole("combobox", { name: "Filter Tendencies:" });
     await downFilter.selectOption("4");
+    await expect(page.getByRole("cell", { name: "4th & Long (7+)" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "15.00" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "I-Form Right" })).not.toBeVisible();
 
@@ -67,9 +69,11 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
       page.getByRole("cell", { name: "No plays match the current down filter." })
     ).toBeVisible();
 
-    // Reset filter to All Downs and verify deletion persisted after reload
+    // Reset filter to All Downs and verify Down & Distance buckets + deletion persisted after reload
     await downFilter.selectOption("ALL");
-    await expect(page.getByRole("cell", { name: "19.00" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "2nd & Medium (4-6)" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "3rd & Medium (4-6)" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "22.00" })).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();

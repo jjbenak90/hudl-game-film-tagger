@@ -4,6 +4,9 @@ import { DEFAULT_FILM_URL, extractYouTubeId } from "../utils/youtube";
 export interface FormationTendency {
   formation: string;
   playType: string;
+  down: number;
+  distanceBucket: string;
+  downAndDistance: string;
   playCount: number;
   avgYardsPerPlay: number;
   explosivePlays: number;
@@ -373,6 +376,9 @@ export const FilmTimelineTagger: React.FC<Props> = ({
               <th scope="col" className="px-4 py-2.5">
                 Play Type
               </th>
+              <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
+                Down &amp; Distance
+              </th>
               <th scope="col" className="px-4 py-2.5">
                 Plays
               </th>
@@ -387,14 +393,14 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           <tbody className="divide-y divide-slate-800/80">
             {tendencies.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                  No plays match the current down filter.
-                </td>
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                    No plays match the current down filter.
+                  </td>
               </tr>
             ) : (
               tendencies.map((row) => (
                 <tr
-                  key={`${row.formation}-${row.playType}`}
+                  key={`${row.formation}-${row.playType}-${row.down}-${row.distanceBucket}`}
                   className="transition hover:bg-slate-800/40"
                 >
                   <td className="px-4 py-2.5 font-medium text-slate-100">{row.formation}</td>
@@ -402,6 +408,9 @@ export const FilmTimelineTagger: React.FC<Props> = ({
                     <span className="inline-flex rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
                       {row.playType}
                     </span>
+                  </td>
+                  <td className="px-4 py-2.5 whitespace-nowrap text-slate-200">
+                    {row.downAndDistance}
                   </td>
                   <td className="px-4 py-2.5 tabular-nums text-slate-200">{row.playCount}</td>
                   <td className="px-4 py-2.5 tabular-nums font-medium text-slate-100">

@@ -59,6 +59,9 @@ const ALL_TENDENCIES: FormationTendency[] = [
   {
     formation: "Trips Right",
     playType: "PASS",
+    down: 3,
+    distanceBucket: "Medium (4-6)",
+    downAndDistance: "3rd & Medium (4-6)",
     playCount: 1,
     avgYardsPerPlay: 22,
     explosivePlays: 1,
@@ -66,6 +69,9 @@ const ALL_TENDENCIES: FormationTendency[] = [
   {
     formation: "I-Form Right",
     playType: "RUN",
+    down: 1,
+    distanceBucket: "10",
+    downAndDistance: "1st & 10",
     playCount: 1,
     avgYardsPerPlay: 6,
     explosivePlays: 0,
@@ -89,6 +95,9 @@ describe("App (live API integration)", () => {
     expect(
       await screen.findByRole("heading", { name: "Logged Play Timeline (2)" })
     ).toBeInTheDocument();
+    expect(await screen.findByRole("columnheader", { name: "Down & Distance" })).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "3rd & Medium (4-6)" })).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "1st & 10" })).toBeInTheDocument();
     expect(await screen.findByRole("cell", { name: "22.00" })).toBeInTheDocument();
 
     vi.mocked(api.getTeamTendencies).mockResolvedValueOnce([ALL_TENDENCIES[0]]);

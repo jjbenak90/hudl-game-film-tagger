@@ -141,41 +141,83 @@ export function createDefaultSeededGames(): MockGame[] {
   ];
 }
 
+function formatDownOrdinal(down: number): string {
+  switch (down) {
+    case 1:
+      return "1st";
+    case 2:
+      return "2nd";
+    case 3:
+      return "3rd";
+    case 4:
+      return "4th";
+    default:
+      return `${down}th`;
+  }
+}
+
+function getDistanceBucket(down: number, distance: number): string {
+  if (down === 1 && distance === 10) return "10";
+  if (distance <= 3) return "Short (1-3)";
+  if (distance <= 6) return "Medium (4-6)";
+  return "Long (7+)";
+}
+
 function computeTendencies(games: MockGame[], teamId: string, down?: number) {
   const events = games
     .filter((g) => g.teamId === teamId)
     .flatMap((g) => g.events)
     .filter((ev) => (down === undefined ? true : ev.down === down));
 
-  const grouped = new Map<
+  const grouped = new Map <
     string,
-    { formation: string; playType: string; count: number; totalYards: number; explosive: number }
-  >();
+{
+  formation: string;
+  playType: string;
+  down: number;
+  distanceBucket: string;
+  count: number;
+  totalYards: number;
+  explosive: number;
+}
+  > ();
 
-  for (const ev of events) {
-    const key = `${ev.formation}::${ev.playType}`;
-    const bucket = grouped.get(key) ?? {
-      formation: ev.formation,
-      playType: ev.playType,
-      count: 0,
-      totalYards: 0,
-      explosive: 0,
-    };
-    bucket.count += 1;
-    bucket.totalYards += ev.yardsGained;
-    bucket.explosive += ev.isExplosive ? 1 : 0;
-    grouped.set(key, bucket);
-  }
+for (const ev of events) {
+  const distanceBucket = getDistanceBucket(ev.down, ev.distance);
+  const key = `${ev.formation}::${ev.playType}::${ev.down}::${distanceBucket}`;
+  const bucket = grouped.get(key) ?? {
+    formation: ev.formation,
+    playType: ev.playType,
+    down: ev.down,
+    distanceBucket,
+    count: 0,
+    totalYards: 0,
+    explosive: 0,
+  };
+  bucket.count += 1;
+  bucket.totalYards += ev.yardsGained;
+  bucket.explosive += ev.isExplosive ? 1 : 0;
+  grouped.set(key, bucket);
+}
 
-  return Array.from(grouped.values())
-    .map((b) => ({
-      formation: b.formation,
-      playType: b.playType,
-      playCount: b.count,
-      avgYardsPerPlay: Number((b.totalYards / b.count).toFixed(2)),
-      explosivePlays: b.explosive,
-    }))
-    .sort((a, b) => b.playCount - a.playCount);
+return Array.from(grouped.values())
+  .map((b) => ({
+    formation: b.formation,
+    playType: b.playType,
+    down: b.down,
+    distanceBucket: b.distanceBucket,
+    downAndDistance: `${formatDownOrdinal(b.down)} & ${b.distanceBucket}`,
+    playCount: b.count,
+    avgYardsPerPlay: Number((b.totalYards / b.count).toFixed(2)),
+    explosivePlays: b.explosive,
+  }))
+    .sort(
+    (a, b) =>
+      b.playCount - a.playCount ||
+      a.down - b.down ||
+      a.formation.localeCompare(b.formation) ||
+      a.distanceBucket.localeCompare(b.distanceBucket)
+  );
 }
 
 export async function setupStatefulMockApi(page: Page, options: MockApiOptions = {}) {

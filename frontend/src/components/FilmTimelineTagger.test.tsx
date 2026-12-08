@@ -11,6 +11,9 @@ const SAMPLE_TENDENCIES: FormationTendency[] = [
   {
     formation: "Trips Right",
     playType: "PASS",
+    down: 2,
+    distanceBucket: "Medium (4-6)",
+    downAndDistance: "2nd & Medium (4-6)",
     playCount: 2,
     avgYardsPerPlay: 19,
     explosivePlays: 2,
@@ -315,139 +318,139 @@ describe("FilmTimelineTagger", () => {
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
-    it("applies AA contrast, focus, flex reflow, and >=24px target sizing across all tagger controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7, 2.5.8)", async () => {
-      render(
-        <FilmTimelineTagger
-          gameId="g1"
-          tendencies={SAMPLE_TENDENCIES}
-          recentPlays={SAMPLE_PLAYS}
-          onTagPlay={vi.fn().mockResolvedValue(undefined)}
-          onDeletePlay={vi.fn()}
-        />
-      );
+  it("applies AA contrast, focus, flex reflow, and >=24px target sizing across all tagger controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7, 2.5.8)", async () => {
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={SAMPLE_PLAYS}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+      />
+    );
 
-      const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
-      const loadBtn = await screen.findByRole("button", { name: "Load Film" });
-      const timestampInput = await screen.findByRole("spinbutton", { name: "Timestamp (sec)" });
-      const quarterInput = await screen.findByRole("spinbutton", { name: "Quarter" });
-      const downInput = await screen.findByRole("spinbutton", { name: "Down" });
-      const distanceInput = await screen.findByRole("spinbutton", { name: "Distance" });
-      const formationInput = await screen.findByRole("textbox", { name: "Formation" });
-      const playTypeSelect = await screen.findByRole("combobox", { name: /Play Type/i });
-      const yardsInput = await screen.findByRole("spinbutton", { name: "Yards Gained" });
-      const logBtn = await screen.findByRole("button", { name: "Log Play Tag" });
-      const jumpBtn = await screen.findByRole("button", { name: "Jump to 49s" });
-      const deleteBtn = await screen.findByRole("button", { name: "Delete play at 49 seconds" });
+    const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+    const loadBtn = await screen.findByRole("button", { name: "Load Film" });
+    const timestampInput = await screen.findByRole("spinbutton", { name: "Timestamp (sec)" });
+    const quarterInput = await screen.findByRole("spinbutton", { name: "Quarter" });
+    const downInput = await screen.findByRole("spinbutton", { name: "Down" });
+    const distanceInput = await screen.findByRole("spinbutton", { name: "Distance" });
+    const formationInput = await screen.findByRole("textbox", { name: "Formation" });
+    const playTypeSelect = await screen.findByRole("combobox", { name: /Play Type/i });
+    const yardsInput = await screen.findByRole("spinbutton", { name: "Yards Gained" });
+    const logBtn = await screen.findByRole("button", { name: "Log Play Tag" });
+    const jumpBtn = await screen.findByRole("button", { name: "Jump to 49s" });
+    const deleteBtn = await screen.findByRole("button", { name: "Delete play at 49 seconds" });
 
-      // Reflow + placeholder + border + focus contrast on URL input
-      expect(urlInput).toHaveClass(
-        "min-w-0",
+    // Reflow + placeholder + border + focus contrast on URL input
+    expect(urlInput).toHaveClass(
+      "min-w-0",
+      "placeholder:text-slate-400",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(urlInput).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
+
+    // Primary CTA AA text contrast (dark text on orange) + focus ring + >= 24px target size
+    expect(logBtn).toHaveClass(
+      "min-h-9",
+      "bg-orange-500",
+      "text-slate-950",
+      "focus-visible:outline-orange-400"
+    );
+    expect(logBtn).not.toHaveClass("text-white");
+
+    // All form inputs & select carry AA placeholder, border, and focus outline classes
+    for (const control of [
+      timestampInput,
+      quarterInput,
+      downInput,
+      distanceInput,
+      formationInput,
+      playTypeSelect,
+      yardsInput,
+    ]) {
+      expect(control).toHaveClass(
         "placeholder:text-slate-400",
         "border-slate-500",
         "focus-visible:outline-orange-400"
       );
-      expect(urlInput).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
-
-      // Primary CTA AA text contrast (dark text on orange) + focus ring + >= 24px target size
-      expect(logBtn).toHaveClass(
-        "min-h-9",
-        "bg-orange-500",
-        "text-slate-950",
-        "focus-visible:outline-orange-400"
+      expect(control).not.toHaveClass(
+        "placeholder:text-slate-500",
+        "border-slate-700",
+        "focus:outline-none"
       );
-      expect(logBtn).not.toHaveClass("text-white");
+    }
 
-        // All form inputs & select carry AA placeholder, border, and focus outline classes
-        for (const control of [
-          timestampInput,
-          quarterInput,
-          downInput,
-          distanceInput,
-          formationInput,
-          playTypeSelect,
-          yardsInput,
-        ]) {
-          expect(control).toHaveClass(
-            "placeholder:text-slate-400",
-            "border-slate-500",
-            "focus-visible:outline-orange-400"
-          );
-          expect(control).not.toHaveClass(
-            "placeholder:text-slate-500",
-            "border-slate-700",
-            "focus:outline-none"
-          );
-        }
-
-        // All action buttons enforce >= 24px target size, AA borders, and visible focus outlines
-        expect(loadBtn).toHaveClass("min-h-9", "border-slate-500", "focus-visible:outline-orange-400");
-        expect(jumpBtn).toHaveClass(
-          "min-h-8",
-          "border-orange-400/70",
-          "focus-visible:outline-orange-400"
-        );
-        expect(deleteBtn).toHaveClass(
-          "min-h-8",
-          "border-slate-500",
-          "focus-visible:outline-orange-400"
-        );
-      });
-
-    it("loads initialFilmUrl, saves updated film URLs via onSaveFilmUrl, and surfaces save errors", async () => {
-      const user = userEvent.setup();
-      let resolveSave!: () => void;
-      const onSaveFilmUrl = vi
-        .fn<(filmUrl: string) => Promise<void>>()
-        .mockImplementationOnce(
-          () =>
-            new Promise<void>((resolve) => {
-              resolveSave = resolve;
-            })
-        )
-        .mockRejectedValueOnce(new Error("API 500"));
-
-      render(
-        <FilmTimelineTagger
-          gameId="g1"
-          initialFilmUrl=""
-          tendencies={SAMPLE_TENDENCIES}
-          recentPlays={[]}
-          onTagPlay={vi.fn().mockResolvedValue(undefined)}
-          onDeletePlay={vi.fn()}
-          onSaveFilmUrl={onSaveFilmUrl}
-        />
-      );
-
-      // Empty initialFilmUrl mounts with no iframe until a film is loaded
-      expect(screen.queryByTitle("YouTube game film player")).not.toBeInTheDocument();
-
-      const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
-      expect(urlInput).toHaveValue("");
-
-      await user.type(urlInput, "https://youtu.be/XQidK23zSPU");
-      await user.click(await screen.findByRole("button", { name: "Load Film" }));
-
-      expect(await screen.findByRole("button", { name: "Saving Film..." })).toBeDisabled();
-      resolveSave();
-
-      expect(await screen.findByRole("button", { name: "Load Film" })).toBeEnabled();
-      expect(onSaveFilmUrl).toHaveBeenCalledWith("https://youtu.be/XQidK23zSPU");
-      expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
-        "src",
-        "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
-      );
-      expect(await screen.findByRole("status")).toHaveTextContent(
-        "Loaded and saved YouTube game film (XQidK23zSPU)."
-      );
-
-      // Failed persistence shows accessible inline error while keeping video loaded locally
-      await user.clear(urlInput);
-      await user.type(urlInput, "vEbSw8pRlNA");
-      await user.click(await screen.findByRole("button", { name: "Load Film" }));
-
-      expect(urlInput).toHaveAttribute("aria-invalid", "true");
-      expect(urlInput).toHaveAccessibleDescription(
-        "Loaded film locally, but could not save to game: API 500"
-      );
-    });
+    // All action buttons enforce >= 24px target size, AA borders, and visible focus outlines
+    expect(loadBtn).toHaveClass("min-h-9", "border-slate-500", "focus-visible:outline-orange-400");
+    expect(jumpBtn).toHaveClass(
+      "min-h-8",
+      "border-orange-400/70",
+      "focus-visible:outline-orange-400"
+    );
+    expect(deleteBtn).toHaveClass(
+      "min-h-8",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
   });
+
+  it("loads initialFilmUrl, saves updated film URLs via onSaveFilmUrl, and surfaces save errors", async () => {
+    const user = userEvent.setup();
+    let resolveSave!: () => void;
+    const onSaveFilmUrl = vi
+      .fn<(filmUrl: string) => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSave = resolve;
+          })
+      )
+      .mockRejectedValueOnce(new Error("API 500"));
+
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        initialFilmUrl=""
+        tendencies={SAMPLE_TENDENCIES}
+        recentPlays={[]}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+        onSaveFilmUrl={onSaveFilmUrl}
+      />
+    );
+
+    // Empty initialFilmUrl mounts with no iframe until a film is loaded
+    expect(screen.queryByTitle("YouTube game film player")).not.toBeInTheDocument();
+
+    const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+    expect(urlInput).toHaveValue("");
+
+    await user.type(urlInput, "https://youtu.be/XQidK23zSPU");
+    await user.click(await screen.findByRole("button", { name: "Load Film" }));
+
+    expect(await screen.findByRole("button", { name: "Saving Film..." })).toBeDisabled();
+    resolveSave();
+
+    expect(await screen.findByRole("button", { name: "Load Film" })).toBeEnabled();
+    expect(onSaveFilmUrl).toHaveBeenCalledWith("https://youtu.be/XQidK23zSPU");
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Loaded and saved YouTube game film (XQidK23zSPU)."
+    );
+
+    // Failed persistence shows accessible inline error while keeping video loaded locally
+    await user.clear(urlInput);
+    await user.type(urlInput, "vEbSw8pRlNA");
+    await user.click(await screen.findByRole("button", { name: "Load Film" }));
+
+    expect(urlInput).toHaveAttribute("aria-invalid", "true");
+    expect(urlInput).toHaveAccessibleDescription(
+      "Loaded film locally, but could not save to game: API 500"
+    );
+  });
+});

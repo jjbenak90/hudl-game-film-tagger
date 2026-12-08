@@ -65,6 +65,9 @@ public sealed class PlayEvent
 public sealed record FormationTendencyDto(
     string Formation,
     string PlayType,
+    int Down,
+    string DistanceBucket,
+    string DownAndDistance,
     int PlayCount,
     double AvgYardsPerPlay,
     int ExplosivePlays

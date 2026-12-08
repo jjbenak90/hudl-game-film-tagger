@@ -62,8 +62,13 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         });
         await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
         {
-            TimestampMs = 48_900, Quarter = 2, Down = 3, Distance = 5,
+            TimestampMs = 48_900, Quarter = 2, Down = 3, Distance = 9,
             Formation = "Trips Right", PlayType = "PASS", YardsGained = 6, IsExplosive = false
+        });
+        await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
+        {
+            TimestampMs = 72_000, Quarter = 2, Down = 3, Distance = 5,
+            Formation = "Trips Right", PlayType = "PASS", YardsGained = 10, IsExplosive = false
         });
         await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
         {
@@ -73,12 +78,27 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
 
         var thirdDownTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-VARSITY", downFilter: 3);
 
-        var top = Assert.Single(thirdDownTendencies);
-        Assert.Equal("Trips Right", top.Formation);
-        Assert.Equal("PASS", top.PlayType);
-        Assert.Equal(2, top.PlayCount);
-        Assert.Equal(12.0, top.AvgYardsPerPlay);
-        Assert.Equal(1, top.ExplosivePlays);
+        Assert.Equal(2, thirdDownTendencies.Count);
+
+        var thirdAndLong = thirdDownTendencies[0];
+        Assert.Equal("Trips Right", thirdAndLong.Formation);
+        Assert.Equal("PASS", thirdAndLong.PlayType);
+        Assert.Equal(3, thirdAndLong.Down);
+        Assert.Equal("Long (7+)", thirdAndLong.DistanceBucket);
+        Assert.Equal("3rd & Long (7+)", thirdAndLong.DownAndDistance);
+        Assert.Equal(2, thirdAndLong.PlayCount);
+        Assert.Equal(12.0, thirdAndLong.AvgYardsPerPlay);
+        Assert.Equal(1, thirdAndLong.ExplosivePlays);
+
+        var thirdAndMedium = thirdDownTendencies[1];
+        Assert.Equal("Trips Right", thirdAndMedium.Formation);
+        Assert.Equal("PASS", thirdAndMedium.PlayType);
+        Assert.Equal(3, thirdAndMedium.Down);
+        Assert.Equal("Medium (4-6)", thirdAndMedium.DistanceBucket);
+        Assert.Equal("3rd & Medium (4-6)", thirdAndMedium.DownAndDistance);
+        Assert.Equal(1, thirdAndMedium.PlayCount);
+        Assert.Equal(10.0, thirdAndMedium.AvgYardsPerPlay);
+        Assert.Equal(0, thirdAndMedium.ExplosivePlays);
     }
 
     [Fact]
@@ -93,26 +113,28 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
             Events =
             [
                 new PlayEvent { Quarter = 1, Down = 1, Distance = 10, Formation = "I-Form", PlayType = "RUN", YardsGained = 4, IsExplosive = false },
-                new PlayEvent { Quarter = 1, Down = 2, Distance = 6, Formation = "Trips Right", PlayType = "PASS", YardsGained = 20, IsExplosive = true },
-                new PlayEvent { Quarter = 2, Down = 1, Distance = 10, Formation = "Trips Right", PlayType = "PASS", YardsGained = 10, IsExplosive = false },
-                new PlayEvent { Quarter = 3, Down = 3, Distance = 8, Formation = "Trips Right", PlayType = "PASS", YardsGained = 17, IsExplosive = true }
+                new PlayEvent { Quarter = 1, Down = 2, Distance = 2, Formation = "I-Form", PlayType = "RUN", YardsGained = 5, IsExplosive = false },
+                new PlayEvent { Quarter = 2, Down = 3, Distance = 8, Formation = "Trips Right", PlayType = "PASS", YardsGained = 20, IsExplosive = true },
+                new PlayEvent { Quarter = 3, Down = 3, Distance = 11, Formation = "Trips Right", PlayType = "PASS", YardsGained = 10, IsExplosive = false },
+                new PlayEvent { Quarter = 4, Down = 3, Distance = 7, Formation = "Trips Right", PlayType = "PASS", YardsGained = 17, IsExplosive = true }
             ]
         };
         await _repo.CreateGameAsync(game);
 
         var tendencies = await _repo.GetFormationTendenciesAsync(teamId);
 
-        Assert.Equal(2, tendencies.Count);
+        Assert.Equal(3, tendencies.Count);
         Assert.Equal("Trips Right", tendencies[0].Formation);
         Assert.Equal("PASS", tendencies[0].PlayType);
+        Assert.Equal("3rd & Long (7+)", tendencies[0].DownAndDistance);
         Assert.Equal(3, tendencies[0].PlayCount);
         Assert.Equal(15.67, tendencies[0].AvgYardsPerPlay);
         Assert.Equal(2, tendencies[0].ExplosivePlays);
 
-        Assert.Equal("I-Form", tendencies[1].Formation);
-        Assert.Equal("RUN", tendencies[1].PlayCount == 1 ? tendencies[1].PlayType : string.Empty);
-        Assert.Equal(4.0, tendencies[1].AvgYardsPerPlay);
-        Assert.Equal(0, tendencies[1].ExplosivePlays);
+        Assert.Contains(tendencies, t =>
+            t.Formation == "I-Form" && t.PlayType == "RUN" && t.DownAndDistance == "1st & 10" && t.PlayCount == 1 && t.AvgYardsPerPlay == 4.0);
+        Assert.Contains(tendencies, t =>
+            t.Formation == "I-Form" && t.PlayType == "RUN" && t.DownAndDistance == "2nd & Short (1-3)" && t.PlayCount == 1 && t.AvgYardsPerPlay == 5.0);
 
         var fourthDown = await _repo.GetFormationTendenciesAsync(teamId, downFilter: 4);
         Assert.Empty(fourthDown);
@@ -250,14 +272,25 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         Assert.Contains(allEvents, e => e.CustomTags.ContainsKey("motion"));
         Assert.Contains(allEvents, e => e.CustomTags.ContainsKey("redZone"));
 
-        // Verify cross-game tendency aggregation for LINCOLN-NORTH-VARSITY (2 games, 15 plays)
+        // Verify cross-game situational tendency aggregation for LINCOLN-NORTH-VARSITY (2 games, 15 plays)
         var lincolnNorthTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-VARSITY");
-        var tripsRightPass = Assert.Single(
+        var tripsRightThirdLong = Assert.Single(
             lincolnNorthTendencies,
-            t => t.Formation == "Trips Right" && t.PlayType == "PASS");
-        Assert.Equal(4, tripsRightPass.PlayCount);
-        Assert.Equal(21.25, tripsRightPass.AvgYardsPerPlay);
-        Assert.Equal(4, tripsRightPass.ExplosivePlays);
+            t => t.Formation == "Trips Right" && t.PlayType == "PASS" && t.DownAndDistance == "3rd & Long (7+)");
+        Assert.Equal(3, tripsRightThirdLong.Down);
+        Assert.Equal("Long (7+)", tripsRightThirdLong.DistanceBucket);
+        Assert.Equal(2, tripsRightThirdLong.PlayCount);
+        Assert.Equal(23.5, tripsRightThirdLong.AvgYardsPerPlay);
+        Assert.Equal(2, tripsRightThirdLong.ExplosivePlays);
+
+        var iFormFourthShort = Assert.Single(
+            lincolnNorthTendencies,
+            t => t.Formation == "I-Form Right" && t.PlayType == "RUN" && t.DownAndDistance == "4th & Short (1-3)");
+        Assert.Equal(4, iFormFourthShort.Down);
+        Assert.Equal("Short (1-3)", iFormFourthShort.DistanceBucket);
+        Assert.Equal(2, iFormFourthShort.PlayCount);
+        Assert.Equal(3.5, iFormFourthShort.AvgYardsPerPlay);
+        Assert.Equal(0, iFormFourthShort.ExplosivePlays);
 
         // Verify every seeded team has plays across all 4 downs
         foreach (var team in teams)

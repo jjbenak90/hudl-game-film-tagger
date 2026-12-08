@@ -15,7 +15,7 @@ A full-stack sports game-film breakdown and opponent tendency analytics web appl
 - **Team & Game Breakdown Management**: Filter games by team via the **Team:** dropdown, add persisted teams (`+ New Team`, backed by MongoDB `film_tagger.teams` with unique `teamId` index `ux_teams_teamId`), create games (`+ New Game`), switch across teams/games via header selectors, and handle empty-database or empty-team onboarding cleanly.
 - **YouTube Film Player & Seeking**: Privacy-enhanced `youtube-nocookie.com` embeds supporting `watch?v=`, `youtu.be/`, `/embed/`, `/shorts/`, and raw 11-character video IDs with strict client & server validation, per-game MongoDB `filmUrl` persistence (shared URLs allowed across games), inline error feedback, and one-click **Jump to Xs** playback seeking.
 - **Play Tagging & Explosive Play Detection**: Tag timestamp, quarter, down, distance, formation, play type (`RUN`, `PASS`, `PLAY_ACTION`), and yards gained. Plays of `15+` yards are automatically flagged `[Explosive]`, and polymorphic `customTags` (`hashMark`, `personnelPackage`, `coverageShell`) render inline on the timeline.
-- **MongoDB Tendency Aggregation**: Server-side `$match` → `$unwind` → `$group` → `$project` → `$sort` pipeline computes play count, average yards per play, and explosive plays per `(Formation, PlayType)` with live down filtering (`All Downs`, `1st`–`4th`), backed by compound index `ix_team_date_playtype`.
+- **MongoDB Tendency Aggregation**: Server-side `$match` → `$unwind` → `$addFields` (`$switch` Down & Distance buckets: `1st & 10`, `Short (1-3)`, `Medium (4-6)`, `Long (7+)`) → `$group` → `$project` → `$sort` pipeline computes play count, average yards per play, and explosive plays per `(Formation, PlayType, Down, DistanceBucket)` with live down filtering (`All Downs`, `1st`–`4th`), backed by compound index `ix_team_date_playtype`.
 - **WCAG 2.2 Level AA Accessibility**: Focus-scoped single-key shortcuts (`R`/`P`/`A`) + global `Alt+Shift+R/P/A`, first-Tab `"Skip to main content"` link, distinct `banner` / `main` / `region` landmarks, keyboard-scrollable tendencies table (`tabIndex={0}`), verified `>= 4.5:1` text and `>= 3.0:1` border/focus contrast, Label in Name (`Delete`), `>= 24×24px` target sizes, and zero horizontal overflow down to `320px`.
 
 ---
@@ -137,7 +137,7 @@ For the fastest edit-refresh loop while using real MongoDB persistence:
 | `DELETE` | `/api/games/{gameId}/events/{eventId}` | Removes a play event from a game (`204 No Content` or `404 Not Found`) |
 | `GET` | `/api/teams` | Lists persisted teams merged with any `teamId` present on games, sorted alphabetically |
 | `POST` | `/api/teams` | Creates a persisted team in `film_tagger.teams` (`201 Created`, `400 Bad Request` on blank `teamId`, or `409 Conflict` on duplicate) |
-| `GET` | `/api/teams/{teamId}/tendencies?down={1-4}` | Runs MongoDB aggregation pipeline grouped by `(formation, playType)`, sorted by `playCount` descending |
+| `GET` | `/api/teams/{teamId}/tendencies?down={1-4}` | Runs MongoDB aggregation pipeline grouped by `(formation, playType, down, distanceBucket)`, sorted by `playCount` descending |
 
 ---
 

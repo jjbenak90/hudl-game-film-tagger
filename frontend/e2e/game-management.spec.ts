@@ -35,7 +35,7 @@ test.describe("Game management & multi-game switching", () => {
 
     // Initial game loaded
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Trips Right" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Trips Right.*2nd & Medium/ })).toBeVisible();
 
     // Switch to second team's game and confirm timeline, tendencies, and saved film URL update
     const gameSelect = page.getByRole("combobox", { name: "Game:" });

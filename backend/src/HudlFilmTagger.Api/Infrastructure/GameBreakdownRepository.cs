@@ -93,13 +93,55 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
             pipeline = pipeline.Match(unwindMatch);
         }
 
+        var distanceBucketStage = new BsonDocument("$addFields", new BsonDocument
+        {
+            {
+                "distanceBucket",
+                new BsonDocument("$switch", new BsonDocument
+                {
+                    {
+                        "branches",
+                        new BsonArray
+                        {
+                            new BsonDocument
+                            {
+                                {
+                                    "case",
+                                    new BsonDocument("$and", new BsonArray
+                                    {
+                                        new BsonDocument("$eq", new BsonArray { "$events.down", 1 }),
+                                        new BsonDocument("$eq", new BsonArray { "$events.distance", 10 })
+                                    })
+                                },
+                                { "then", "10" }
+                            },
+                            new BsonDocument
+                            {
+                                { "case", new BsonDocument("$lte", new BsonArray { "$events.distance", 3 }) },
+                                { "then", "Short (1-3)" }
+                            },
+                            new BsonDocument
+                            {
+                                { "case", new BsonDocument("$lte", new BsonArray { "$events.distance", 6 }) },
+                                { "then", "Medium (4-6)" }
+                            }
+                        }
+                    },
+                    { "default", "Long (7+)" }
+                })
+            }
+        });
+
         var results = await pipeline
+            .AppendStage<BsonDocument>(distanceBucketStage)
             .Group(new BsonDocument
             {
                 { "_id", new BsonDocument
                     {
                         { "formation", "$events.formation" },
-                        { "playType", "$events.playType" }
+                        { "playType", "$events.playType" },
+                        { "down", "$events.down" },
+                        { "distanceBucket", "$distanceBucket" }
                     }
                 },
                 { "PlayCount", new BsonDocument("$sum", 1) },
@@ -115,19 +157,44 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
                 { "_id", 0 },
                 { "Formation", "$_id.formation" },
                 { "PlayType", "$_id.playType" },
+                { "Down", "$_id.down" },
+                { "DistanceBucket", "$_id.distanceBucket" },
                 { "PlayCount", 1 },
                 { "AvgYardsPerPlay", 1 },
                 { "ExplosivePlays", 1 }
             })
-            .Sort(new BsonDocument("PlayCount", -1))
+            .Sort(new BsonDocument
+            {
+                { "PlayCount", -1 },
+                { "Down", 1 },
+                { "Formation", 1 },
+                { "DistanceBucket", 1 }
+            })
             .ToListAsync(ct);
 
-        return results.Select(doc => new FormationTendencyDto(
-            doc["Formation"].AsString,
-            doc["PlayType"].AsString,
-            doc["PlayCount"].ToInt32(),
-            Math.Round(doc["AvgYardsPerPlay"].ToDouble(), 2),
-            doc["ExplosivePlays"].ToInt32()
-        )).ToList();
+        return results.Select(doc =>
+        {
+            var down = doc["Down"].ToInt32();
+            var distanceBucket = doc["DistanceBucket"].AsString;
+            return new FormationTendencyDto(
+                doc["Formation"].AsString,
+                doc["PlayType"].AsString,
+                down,
+                distanceBucket,
+                $"{FormatDownOrdinal(down)} & {distanceBucket}",
+                doc["PlayCount"].ToInt32(),
+                Math.Round(doc["AvgYardsPerPlay"].ToDouble(), 2),
+                doc["ExplosivePlays"].ToInt32()
+            );
+        }).ToList();
     }
+
+    private static string FormatDownOrdinal(int down) => down switch
+    {
+        1 => "1st",
+        2 => "2nd",
+        3 => "3rd",
+        4 => "4th",
+        _ => $"{down}th"
+    };
 }

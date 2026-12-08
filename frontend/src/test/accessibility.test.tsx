@@ -79,6 +79,9 @@ const SEEDED_TENDENCIES: FormationTendency[] = [
   {
     formation: "Trips Right",
     playType: "PASS",
+    down: 2,
+    distanceBucket: "Medium (4-6)",
+    downAndDistance: "2nd & Medium (4-6)",
     playCount: 1,
     avgYardsPerPlay: 22,
     explosivePlays: 1,
@@ -86,6 +89,9 @@ const SEEDED_TENDENCIES: FormationTendency[] = [
   {
     formation: "I-Form Right",
     playType: "RUN",
+    down: 1,
+    distanceBucket: "10",
+    downAndDistance: "1st & 10",
     playCount: 1,
     avgYardsPerPlay: 6,
     explosivePlays: 0,
