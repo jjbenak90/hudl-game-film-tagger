@@ -75,6 +75,20 @@ export function createGame(payload: CreateGameRequest): Promise<GameBreakdown> {
   });
 }
 
+export async function deleteGame(gameId: string): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/games/${encodeURIComponent(gameId)}`,
+    { method: "DELETE" }
+  );
+
+  if (!response.ok && response.status !== 404) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `API ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`
+    );
+  }
+}
+
 export function updateGameFilmUrl(
   gameId: string,
   filmUrl: string | null

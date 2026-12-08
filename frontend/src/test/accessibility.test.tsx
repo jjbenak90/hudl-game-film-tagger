@@ -17,6 +17,7 @@ vi.mock("../api/filmTaggerApi", async (importOriginal) => {
     ...actual,
     listGames: vi.fn(),
     createGame: vi.fn(),
+    deleteGame: vi.fn(),
     listTeams: vi.fn(),
     createTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -154,6 +155,22 @@ describe("WCAG 2.2 Level A & AA automated axe-core checks", () => {
       await screen.findByRole("button", { name: "Delete Team LINCOLN-NORTH-STAR-VARSITY" })
     );
     await screen.findByRole("region", { name: "Confirm team deletion" });
+
+    const results = await axe.run(container, WCAG_AA_RUN_OPTIONS);
+    expect(results.violations).toEqual([]);
+  });
+
+  it("has zero axe WCAG A/AA violations with the Delete Game confirmation expanded", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await screen.findByRole("heading", { name: "Logged Play Timeline (2)" });
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Delete Game LINCOLN-NORTH-STAR-VARSITY vs. Omaha Westside",
+      })
+    );
+    await screen.findByRole("region", { name: "Confirm game deletion" });
 
     const results = await axe.run(container, WCAG_AA_RUN_OPTIONS);
     expect(results.violations).toEqual([]);

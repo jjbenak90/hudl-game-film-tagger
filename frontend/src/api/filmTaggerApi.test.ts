@@ -4,6 +4,7 @@ import {
   appendPlayEvent,
   createGame,
   createTeam,
+  deleteGame,
   deletePlayEvent,
   deleteTeam,
   getTeamTendencies,
@@ -78,6 +79,28 @@ describe("filmTaggerApi", () => {
       opponent: "Lincoln East",
       gameDate: "2026-10-23T19:00:00Z",
     });
+  });
+
+  it("deleteGame accepts 204 and 404 and throws on server error", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response("delete game failed", { status: 500, statusText: "Internal Server Error" })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(deleteGame("game/1")).resolves.toBeUndefined();
+    await expect(deleteGame("game/1")).resolves.toBeUndefined();
+    await expect(deleteGame("game/1")).rejects.toThrow(
+      "API 500 Internal Server Error: delete game failed"
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${API_BASE_URL}/api/games/game%2F1`,
+      { method: "DELETE" }
+    );
   });
 
   it("appendPlayEvent posts to the game events endpoint", async () => {

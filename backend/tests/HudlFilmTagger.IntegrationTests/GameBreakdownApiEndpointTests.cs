@@ -334,6 +334,80 @@ public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, missingDelete.StatusCode);
     }
 
+    [Fact]
+    public async Task DeleteGameEndpoint_DeletesSingleGameRecalculatesTendenciesAndHandlesInvalidIds()
+    {
+        var game1Create = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "SINGLE-DELETE-TEAM",
+            Opponent = "Opponent One",
+            GameDate = new DateTime(2026, 10, 10, 19, 0, 0, DateTimeKind.Utc),
+            Events =
+            [
+                new PlayEvent
+                {
+                    EventId = "sd-1",
+                    TimestampMs = 15_000,
+                    Quarter = 1,
+                    Down = 1,
+                    Distance = 10,
+                    Formation = "Trips Right",
+                    PlayType = "PASS",
+                    YardsGained = 20,
+                    IsExplosive = true
+                }
+            ]
+        });
+        Assert.Equal(HttpStatusCode.Created, game1Create.StatusCode);
+        var game1 = await game1Create.Content.ReadFromJsonAsync<GameBreakdown>();
+        Assert.NotNull(game1);
+
+        var game2Create = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "SINGLE-DELETE-TEAM",
+            Opponent = "Opponent Two",
+            GameDate = new DateTime(2026, 10, 17, 19, 0, 0, DateTimeKind.Utc),
+            Events =
+            [
+                new PlayEvent
+                {
+                    EventId = "sd-2",
+                    TimestampMs = 30_000,
+                    Quarter = 2,
+                    Down = 1,
+                    Distance = 10,
+                    Formation = "I-Form Right",
+                    PlayType = "RUN",
+                    YardsGained = 6,
+                    IsExplosive = false
+                }
+            ]
+        });
+        Assert.Equal(HttpStatusCode.Created, game2Create.StatusCode);
+        var game2 = await game2Create.Content.ReadFromJsonAsync<GameBreakdown>();
+        Assert.NotNull(game2);
+
+        // Delete only game1 -> 204 No Content
+        var deleteResponse = await _client.DeleteAsync($"/api/games/{game1.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        // Repeating delete or using an invalid ObjectId returns 404 Not Found
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync($"/api/games/{game1.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync("/api/games/not-an-object-id")).StatusCode);
+
+        // game1 is gone while game2 remains intact
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/games/{game1.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/api/games/{game2.Id}")).StatusCode);
+
+        // Tendencies now only reflect game2's play
+        var tendencies = await _client.GetFromJsonAsync<List<FormationTendencyDto>>(
+            "/api/teams/SINGLE-DELETE-TEAM/tendencies");
+        Assert.NotNull(tendencies);
+        var only = Assert.Single(tendencies);
+        Assert.Equal("I-Form Right", only.Formation);
+        Assert.Equal("RUN", only.PlayType);
+    }
+
     private sealed record HealthResponse(string Status);
     private sealed record UpdateFilmUrlResponse(string GameId, string? FilmUrl);
 }

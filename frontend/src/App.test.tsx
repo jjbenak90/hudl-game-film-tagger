@@ -12,6 +12,7 @@ vi.mock("./api/filmTaggerApi", async (importOriginal) => {
     ...actual,
     listGames: vi.fn(),
     createGame: vi.fn(),
+    deleteGame: vi.fn(),
     listTeams: vi.fn(),
     createTeam: vi.fn(),
     deleteTeam: vi.fn(),
@@ -624,6 +625,67 @@ describe("App (live API integration)", () => {
     ).not.toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Logged Play Timeline (2)" })
+    ).toBeInTheDocument();
+  });
+
+  it("confirms and deletes a single game, refreshes tendencies for remaining games, and handles delete errors", async () => {
+    const user = userEvent.setup();
+    const secondGame: GameBreakdown = {
+      id: "67101f40a1b2c3d4e5f60002",
+      teamId: "LINCOLN-NORTH-STAR-VARSITY",
+      opponent: "Lincoln East",
+      gameDate: "2026-10-23T19:00:00Z",
+      sport: "Football",
+      filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+      events: [],
+    };
+    vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, secondGame]);
+
+    render(<App />);
+
+    const deleteGameBtn = await screen.findByRole("button", {
+      name: "Delete Game LINCOLN-NORTH-STAR-VARSITY vs. Omaha Westside",
+    });
+    expect(deleteGameBtn).toHaveAttribute("aria-expanded", "false");
+    expect(deleteGameBtn).toHaveAttribute("aria-controls", "delete-game-confirm");
+
+    // Open inline confirmation and cancel via Keep Game
+    await user.click(deleteGameBtn);
+    const confirmRegion = await screen.findByRole("region", {
+      name: "Confirm game deletion",
+    });
+    expect(confirmRegion).toHaveTextContent(
+      /Delete game LINCOLN-NORTH-STAR-VARSITY vs\. Omaha Westside \(Oct 16, 2026\) and its 2 plays\? This cannot be undone\./
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Keep Game" }));
+    expect(
+      screen.queryByRole("region", { name: "Confirm game deletion" })
+    ).not.toBeInTheDocument();
+    expect(api.deleteGame).not.toHaveBeenCalled();
+
+    // Failed delete shows alert and retains game
+    vi.mocked(api.deleteGame).mockRejectedValueOnce(new Error("API 500"));
+    await user.click(deleteGameBtn);
+    await user.click(await screen.findByRole("button", { name: "Confirm Delete" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not delete game: API 500"
+    );
+    expect(await screen.findByRole("combobox", { name: "Game:" })).toHaveValue(SEEDED_GAME.id);
+
+    // Successful delete removes only SEEDED_GAME, selects secondGame, and refreshes tendencies
+    vi.mocked(api.deleteGame).mockResolvedValueOnce(undefined);
+    vi.mocked(api.getTeamTendencies).mockResolvedValueOnce([]);
+    await user.click(await screen.findByRole("button", { name: "Confirm Delete" }));
+
+    await waitFor(() => {
+      expect(api.deleteGame).toHaveBeenCalledWith(SEEDED_GAME.id);
+    });
+    await screen.findByText(/LINCOLN-NORTH-STAR-VARSITY vs\. Lincoln East.*Live MongoDB API/);
+    expect(await screen.findByRole("combobox", { name: "Game:" })).toHaveValue(secondGame.id);
+    expect(
+      await screen.findByRole("cell", { name: "No plays match the current down filter." })
     ).toBeInTheDocument();
   });
 });

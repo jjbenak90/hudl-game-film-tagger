@@ -259,4 +259,68 @@ test.describe("Game management & multi-game switching", () => {
       page.getByRole("combobox", { name: "Team:" }).locator("option[value='OMAHA-WESTSIDE-VARSITY']")
     ).toHaveCount(0);
   });
+
+  test("confirms and deletes a single game while keeping other games, and persists across reload", async ({
+    page,
+  }) => {
+    const initialGames = [
+      ...createDefaultSeededGames(),
+      {
+        id: "67101f40a1b2c3d4e5f60002",
+        teamId: "LINCOLN-NORTH-STAR-VARSITY",
+        opponent: "Lincoln East",
+        gameDate: "2026-10-09T19:00:00Z",
+        sport: "Football",
+        filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+        events: [
+          {
+            eventId: "le-1",
+            timestampMs: 20000,
+            quarter: 1,
+            down: 1,
+            distance: 10,
+            formation: "Bunch Left",
+            playType: "PASS",
+            yardsGained: 12,
+            isExplosive: false,
+          },
+        ],
+      },
+    ];
+
+    await setupStatefulMockApi(page, { initialGames });
+    await page.goto("/");
+
+    const deleteGameBtn = page.getByRole("button", {
+      name: "Delete Game LINCOLN-NORTH-STAR-VARSITY vs. Omaha Westside",
+    });
+    await deleteGameBtn.click();
+
+    const confirmRegion = page.getByRole("region", { name: "Confirm game deletion" });
+    await expect(confirmRegion).toContainText(
+      "Delete game LINCOLN-NORTH-STAR-VARSITY vs. Omaha Westside (Oct 16, 2026) and its 4 plays? This cannot be undone."
+    );
+
+    // Cancel keeps game intact
+    await page.getByRole("button", { name: "Keep Game" }).click();
+    await expect(confirmRegion).not.toBeVisible();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();
+
+    // Confirm removes only Omaha Westside game, selects Lincoln East, and recalculates tendencies
+    await deleteGameBtn.click();
+    await page.getByRole("button", { name: "Confirm Delete" }).click();
+
+    await expect(
+      page.getByText(/LINCOLN-NORTH-STAR-VARSITY vs\. Lincoln East.*Live MongoDB API/)
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (1)" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Bunch Left" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Trips Right" })).not.toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole("combobox", { name: "Game:" }).locator("option[value='67101f40a1b2c3d4e5f60001']")
+    ).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (1)" })).toBeVisible();
+  });
 });

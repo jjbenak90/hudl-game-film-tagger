@@ -65,6 +65,12 @@ app.MapGet("/api/games/{gameId}", async (string gameId, GameBreakdownRepository 
     return game is null ? Results.NotFound() : Results.Ok(game);
 });
 
+app.MapDelete("/api/games/{gameId}", async (string gameId, GameBreakdownRepository repo, CancellationToken ct) =>
+{
+    var deleted = await repo.DeleteGameAsync(gameId, ct);
+    return deleted ? Results.NoContent() : Results.NotFound();
+});
+
 app.MapPost("/api/games", async (GameBreakdown game, GameBreakdownRepository repo, CancellationToken ct) =>
 {
     if (!YouTubeUrlValidator.TryNormalize(game.FilmUrl, out var normalizedFilmUrl))

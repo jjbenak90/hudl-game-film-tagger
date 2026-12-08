@@ -35,6 +35,7 @@ export interface MockApiOptions {
   initialTeams?: MockTeam[];
   failGetGames?: boolean;
   failNextCreateGame?: number;
+  failNextDeleteGame?: number;
   failNextCreateTeam?: number;
   failNextDeleteTeam?: number;
   failNextUpdateFilm?: number;
@@ -227,6 +228,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     teams: MockTeam[];
     failGetGames: boolean;
     failNextCreateGame: number;
+    failNextDeleteGame: number;
     failNextCreateTeam: number;
     failNextDeleteTeam: number;
     failNextUpdateFilm: number;
@@ -243,6 +245,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     teams: structuredClone(options.initialTeams ?? []),
     failGetGames: options.failGetGames ?? false,
     failNextCreateGame: options.failNextCreateGame ?? 0,
+    failNextDeleteGame: options.failNextDeleteGame ?? 0,
     failNextCreateTeam: options.failNextCreateTeam ?? 0,
     failNextDeleteTeam: options.failNextDeleteTeam ?? 0,
     failNextUpdateFilm: options.failNextUpdateFilm ?? 0,
@@ -380,6 +383,25 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     }
 
     await route.continue();
+  });
+
+  await page.route(/\/api\/games\/[^/?]+$/, async (route) => {
+    if (route.request().method() !== "DELETE") {
+      await route.continue();
+      return;
+    }
+
+    if (state.failNextDeleteGame > 0) {
+      state.failNextDeleteGame -= 1;
+      await route.fulfill({ status: 500, body: "Delete game failed" });
+      return;
+    }
+
+    const match = route.request().url().match(/\/api\/games\/([^/?]+)$/);
+    const gameId = match ? decodeURIComponent(match[1]) : "";
+    const before = state.games.length;
+    state.games = state.games.filter((g) => g.id !== gameId);
+    await route.fulfill({ status: state.games.length < before ? 204 : 404, body: "" });
   });
 
   await page.route("**/api/games/*/film", async (route) => {
