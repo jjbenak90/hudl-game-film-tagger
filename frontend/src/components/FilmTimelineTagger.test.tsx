@@ -65,7 +65,7 @@ describe("FilmTimelineTagger", () => {
     await user.keyboard("{Alt>}{Shift>}p{/Shift}{/Alt}");
     expect(select).toHaveValue("PASS");
 
-    // Focusing Play Type activates single-key R / A / P
+    // Focusing Play Type activates single-key r/a/p AND uppercase Shift+R/A/P
     await user.click(select);
     await user.keyboard("r");
     expect(select).toHaveValue("RUN");
@@ -78,6 +78,22 @@ describe("FilmTimelineTagger", () => {
     await user.keyboard("p");
     expect(select).toHaveValue("PASS");
     expect(status).toHaveTextContent("Play type set to Pass");
+
+    await user.keyboard("{Shift>}A{/Shift}");
+    expect(select).toHaveValue("PLAY_ACTION");
+    expect(status).toHaveTextContent("Play type set to Play Action");
+
+    await user.keyboard("{Shift>}R{/Shift}");
+    expect(select).toHaveValue("RUN");
+    await user.keyboard("{Shift>}P{/Shift}");
+    expect(select).toHaveValue("PASS");
+
+    // Option labels start with R / P / A so native open-<select> popup typeahead also matches A
+    expect(await screen.findByRole("option", { name: /^R\b.*Run/i })).toHaveValue("RUN");
+    expect(await screen.findByRole("option", { name: /^P\b.*Pass/i })).toHaveValue("PASS");
+    expect(await screen.findByRole("option", { name: /^A\b.*Play Action/i })).toHaveValue(
+      "PLAY_ACTION"
+    );
 
     // Browser shortcuts with Ctrl/Meta must be ignored
     await user.keyboard("{Control>}r{/Control}");

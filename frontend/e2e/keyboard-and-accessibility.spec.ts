@@ -78,7 +78,7 @@ test.describe("Keyboard workflows & live Chromium WCAG 2.2 AA accessibility", ()
     await page.keyboard.press("a");
     await expect(playTypeSelect).toHaveValue("PASS");
 
-    // Focusing Play Type enables R / A / P
+    // Focusing Play Type enables both lowercase (r/a/p) and uppercase (Shift+R/A/P) hotkeys
     await playTypeSelect.focus();
     await page.keyboard.press("r");
     await expect(playTypeSelect).toHaveValue("RUN");
@@ -91,6 +91,15 @@ test.describe("Keyboard workflows & live Chromium WCAG 2.2 AA accessibility", ()
     await page.keyboard.press("p");
     await expect(playTypeSelect).toHaveValue("PASS");
     await expect(status).toHaveText("Play type set to Pass");
+
+    await page.keyboard.press("Shift+KeyA");
+    await expect(playTypeSelect).toHaveValue("PLAY_ACTION");
+    await expect(status).toHaveText("Play type set to Play Action");
+
+    await page.keyboard.press("Shift+KeyR");
+    await expect(playTypeSelect).toHaveValue("RUN");
+    await page.keyboard.press("Shift+KeyP");
+    await expect(playTypeSelect).toHaveValue("PASS");
 
     // Typing inside Formation input works normally; Alt+Shift+R/A/P work globally
     const formationInput = page.getByRole("textbox", { name: "Formation" });

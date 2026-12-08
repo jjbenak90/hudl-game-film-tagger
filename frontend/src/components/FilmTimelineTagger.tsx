@@ -156,25 +156,33 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
-      KeyR: { value: "RUN", label: "Run" },
-      KeyP: { value: "PASS", label: "Pass" },
-      KeyA: { value: "PLAY_ACTION", label: "Play Action" },
+      const CODE_HOTKEY_MAP: Record<string, { value: string; label: string }> = {
+        KeyR: { value: "RUN", label: "Run" },
+        KeyP: { value: "PASS", label: "Pass" },
+        KeyA: { value: "PLAY_ACTION", label: "Play Action" },
+      };
+    const KEY_HOTKEY_MAP: Record<string, { value: string; label: string }> = {
+      r: CODE_HOTKEY_MAP.KeyR,
+      p: CODE_HOTKEY_MAP.KeyP,
+      a: CODE_HOTKEY_MAP.KeyA,
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey) return;
 
-      const match = HOTKEY_MAP[e.code];
+      const match = CODE_HOTKEY_MAP[e.code] ?? KEY_HOTKEY_MAP[e.key.toLowerCase()];
       if (!match) return;
 
-      const isFocusedSingleKey =
-        !e.altKey && !e.shiftKey && e.target === playTypeSelectRef.current;
+      const isPlayTypeFocused =
+        e.target === playTypeSelectRef.current ||
+        document.activeElement === playTypeSelectRef.current;
+      const isFocusedSingleKey = !e.altKey && isPlayTypeFocused;
       const isAltShortcut = e.altKey;
 
       if (!isFocusedSingleKey && !isAltShortcut) return;
 
       e.preventDefault();
+      e.stopPropagation();
       setPlayType(match.value);
       setAnnouncement(`Play type set to ${match.label}`);
     };
@@ -395,400 +403,400 @@ export const FilmTimelineTagger: React.FC<Props> = ({
       </form>
 
       {videoId && (
-          <div
-            ref={videoContainerRef}
-            tabIndex={-1}
-            className={`scroll-mt-4 overflow-hidden rounded-xl border border-slate-800 bg-black shadow-lg ${focusRingClass}`}
-          >
-            <iframe
-              key={`${videoId}-${seekState.seconds}-${seekState.nonce}`}
-              className="aspect-video w-full"
-              src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekState.seconds}&autoplay=${seekState.nonce > 0 ? 1 : 0}&playsinline=1`}
-              title="YouTube game film player"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
+        <div
+          ref={videoContainerRef}
+          tabIndex={-1}
+          className={`scroll-mt-4 overflow-hidden rounded-xl border border-slate-800 bg-black shadow-lg ${focusRingClass}`}
+        >
+          <iframe
+            key={`${videoId}-${seekState.seconds}-${seekState.nonce}`}
+            className="aspect-video w-full"
+            src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekState.seconds}&autoplay=${seekState.nonce > 0 ? 1 : 0}&playsinline=1`}
+            title="YouTube game film player"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <form
+          onSubmit={handleSubmit}
+          className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 md:grid-cols-4"
+        >
+          <div>
+            <label htmlFor="film-sec-input" className={fieldLabelClass}>
+              Timestamp (sec)
+            </label>
+            <input
+              id="film-sec-input"
+              type="number"
+              min={0}
+              value={filmSeconds}
+              onChange={(e) => handleNumericChange(e, setFilmSeconds)}
+              onBlur={() => handleNumericBlur(filmSeconds, "0", setFilmSeconds)}
+              className={fieldControlClass}
             />
           </div>
-          )}
 
-          <div className="space-y-2">
-            <form
-              onSubmit={handleSubmit}
-              className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 sm:grid-cols-2 md:grid-cols-4"
+          <div>
+            <label htmlFor="quarter-input" className={fieldLabelClass}>
+              Quarter
+            </label>
+            <input
+              id="quarter-input"
+              type="number"
+              min={1}
+              max={5}
+              value={quarter}
+              onChange={(e) => handleNumericChange(e, setQuarter)}
+              onBlur={() => handleNumericBlur(quarter, "1", setQuarter)}
+              className={fieldControlClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="down-input" className={fieldLabelClass}>
+              Down
+            </label>
+            <input
+              id="down-input"
+              type="number"
+              min={1}
+              max={4}
+              value={down}
+              onChange={(e) => handleNumericChange(e, setDown)}
+              onBlur={() => handleNumericBlur(down, "1", setDown)}
+              className={fieldControlClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="distance-input" className={fieldLabelClass}>
+              Distance
+            </label>
+            <input
+              id="distance-input"
+              type="number"
+              min={1}
+              max={99}
+              value={distance}
+              onChange={(e) => handleNumericChange(e, setDistance)}
+              onBlur={() => handleNumericBlur(distance, "10", setDistance)}
+              className={fieldControlClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="formation-input" className={fieldLabelClass}>
+              Formation
+            </label>
+            <input
+              id="formation-input"
+              value={formation}
+              onChange={(e) => setFormation(e.target.value)}
+              required
+              className={fieldControlClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="playtype-select"
+              title="Press R (Run), P (Pass), or A (Play Action) while focused here, or Alt+Shift+R/P/A anywhere"
+              className={fieldLabelClass}
             >
-              <div>
-                <label htmlFor="film-sec-input" className={fieldLabelClass}>
-                  Timestamp (sec)
-                </label>
-                <input
-                  id="film-sec-input"
-                  type="number"
-                  min={0}
-                  value={filmSeconds}
-                  onChange={(e) => handleNumericChange(e, setFilmSeconds)}
-                  onBlur={() => handleNumericBlur(filmSeconds, "0", setFilmSeconds)}
-                  className={fieldControlClass}
-                />
-              </div>
+              Play Type (R / P / A)
+            </label>
+            <select
+              ref={playTypeSelectRef}
+              id="playtype-select"
+              value={playType}
+              onChange={(e) => setPlayType(e.target.value)}
+              className={fieldControlClass}
+            >
+              <option value="RUN">R — Run</option>
+              <option value="PASS">P — Pass</option>
+              <option value="PLAY_ACTION">A — Play Action</option>
+            </select>
+          </div>
 
-              <div>
-                <label htmlFor="quarter-input" className={fieldLabelClass}>
-                  Quarter
-                </label>
-                <input
-                  id="quarter-input"
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={quarter}
-                  onChange={(e) => handleNumericChange(e, setQuarter)}
-                  onBlur={() => handleNumericBlur(quarter, "1", setQuarter)}
-                  className={fieldControlClass}
-                />
-              </div>
+          <div>
+            <label htmlFor="yards-input" className={fieldLabelClass}>
+              Yards Gained
+            </label>
+            <input
+              id="yards-input"
+              type="text"
+              role="spinbutton"
+              aria-valuenow={Number.isFinite(Number(yardsGained)) && yardsGained !== "" && yardsGained !== "-" ? Math.trunc(Number(yardsGained)) : 0}
+              value={yardsGained}
+              onChange={handleYardsChange}
+              onKeyDown={handleYardsKeyDown}
+              onBlur={() => handleNumericBlur(yardsGained, "0", setYardsGained)}
+              className={fieldControlClass}
+            />
+          </div>
 
-              <div>
-                <label htmlFor="down-input" className={fieldLabelClass}>
-                  Down
-                </label>
-                <input
-                  id="down-input"
-                  type="number"
-                  min={1}
-                  max={4}
-                  value={down}
-                  onChange={(e) => handleNumericChange(e, setDown)}
-                  onBlur={() => handleNumericBlur(down, "1", setDown)}
-                  className={fieldControlClass}
-                />
-              </div>
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={`min-h-9 w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
+            >
+              {isSubmitting ? "Saving..." : "Log Play Tag"}
+            </button>
+          </div>
 
-              <div>
-                <label htmlFor="distance-input" className={fieldLabelClass}>
-                  Distance
-                </label>
-                <input
-                  id="distance-input"
-                  type="number"
-                  min={1}
-                  max={99}
-                  value={distance}
-                  onChange={(e) => handleNumericChange(e, setDistance)}
-                  onBlur={() => handleNumericBlur(distance, "10", setDistance)}
-                  className={fieldControlClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="formation-input" className={fieldLabelClass}>
-                  Formation
-                </label>
-                <input
-                  id="formation-input"
-                  value={formation}
-                  onChange={(e) => setFormation(e.target.value)}
-                  required
-                  className={fieldControlClass}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="playtype-select"
-                  title="Press R (Run), P (Pass), or A (Play Action) while focused here, or Alt+Shift+R/P/A anywhere"
-                  className={fieldLabelClass}
-                >
-                  Play Type (R / P / A)
-                </label>
-                <select
-                  ref={playTypeSelectRef}
-                  id="playtype-select"
-                  value={playType}
-                  onChange={(e) => setPlayType(e.target.value)}
-                  className={fieldControlClass}
-                >
-                  <option value="RUN">Run</option>
-                  <option value="PASS">Pass</option>
-                  <option value="PLAY_ACTION">Play Action</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="yards-input" className={fieldLabelClass}>
-                  Yards Gained
-                </label>
-                <input
-                  id="yards-input"
-                  type="text"
-                  role="spinbutton"
-                  aria-valuenow={Number.isFinite(Number(yardsGained)) && yardsGained !== "" && yardsGained !== "-" ? Math.trunc(Number(yardsGained)) : 0}
-                  value={yardsGained}
-                  onChange={handleYardsChange}
-                  onKeyDown={handleYardsKeyDown}
-                  onBlur={() => handleNumericBlur(yardsGained, "0", setYardsGained)}
-                  className={fieldControlClass}
-                />
-              </div>
-
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className={`min-h-9 w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
-                >
-                  {isSubmitting ? "Saving..." : "Log Play Tag"}
-                </button>
-              </div>
-
-              <div className="col-span-full space-y-2.5 border-t border-slate-800 pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-300">
-                    Custom Tags (Optional)
-                  </span>
-                  <div
-                    role="group"
-                    aria-label="Common custom tag keys"
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    {COMMON_CUSTOM_TAG_KEYS.map((presetKey) => (
-                      <button
-                        key={presetKey}
-                        type="button"
-                        onClick={() => handleSelectPresetKey(presetKey)}
-                        className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
-                      >
-                        {presetKey}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-                  <div className="min-w-0">
-                    <label htmlFor="custom-tag-key" className={fieldLabelClass}>
-                      Tag Key
-                    </label>
-                    <input
-                      id="custom-tag-key"
-                      type="text"
-                      value={tagKeyInput}
-                      onChange={(e) => {
-                        setTagKeyInput(e.target.value);
-                        if (tagError) setTagError(null);
-                      }}
-                      onKeyDown={(e) => handleTagInputKeyDown(e, "key")}
-                      placeholder="e.g. coverageShell"
-                      aria-invalid={Boolean(tagError && !tagKeyInput.trim())}
-                      aria-describedby={tagError ? "custom-tag-error" : undefined}
-                      className={`w-full rounded-lg border bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${tagError && !tagKeyInput.trim() ? "border-red-400" : "border-slate-500"} ${focusRingClass}`}
-                    />
-                  </div>
-
-                  <div className="min-w-0">
-                    <label htmlFor="custom-tag-value" className={fieldLabelClass}>
-                      Tag Value
-                    </label>
-                    <input
-                      ref={tagValueInputRef}
-                      id="custom-tag-value"
-                      type="text"
-                      value={tagValueInput}
-                      onChange={(e) => {
-                        setTagValueInput(e.target.value);
-                        if (tagError) setTagError(null);
-                      }}
-                      onKeyDown={(e) => handleTagInputKeyDown(e, "value")}
-                      placeholder={tagValuePlaceholder}
-                      aria-invalid={Boolean(tagError && !tagValueInput.trim())}
-                      aria-describedby={tagError ? "custom-tag-error" : undefined}
-                      className={`w-full rounded-lg border bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${tagError && !tagValueInput.trim() ? "border-red-400" : "border-slate-500"} ${focusRingClass}`}
-                    />
-                  </div>
-
+          <div className="col-span-full space-y-2.5 border-t border-slate-800 pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+                Custom Tags (Optional)
+              </span>
+              <div
+                role="group"
+                aria-label="Common custom tag keys"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {COMMON_CUSTOM_TAG_KEYS.map((presetKey) => (
                   <button
+                    key={presetKey}
                     type="button"
-                    onClick={handleAddCustomTag}
-                    className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
+                    onClick={() => handleSelectPresetKey(presetKey)}
+                    className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
                   >
-                    + Add Tag
+                    {presetKey}
                   </button>
-                </div>
+                ))}
+              </div>
+            </div>
 
-                {tagError && (
-                  <p id="custom-tag-error" className="text-xs font-medium text-red-300">
-                    {tagError}
-                  </p>
-                )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <div className="min-w-0">
+                <label htmlFor="custom-tag-key" className={fieldLabelClass}>
+                  Tag Key
+                </label>
+                <input
+                  id="custom-tag-key"
+                  type="text"
+                  value={tagKeyInput}
+                  onChange={(e) => {
+                    setTagKeyInput(e.target.value);
+                    if (tagError) setTagError(null);
+                  }}
+                  onKeyDown={(e) => handleTagInputKeyDown(e, "key")}
+                  placeholder="e.g. coverageShell"
+                  aria-invalid={Boolean(tagError && !tagKeyInput.trim())}
+                  aria-describedby={tagError ? "custom-tag-error" : undefined}
+                  className={`w-full rounded-lg border bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${tagError && !tagKeyInput.trim() ? "border-red-400" : "border-slate-500"} ${focusRingClass}`}
+                />
+              </div>
 
-                {customTagEntries.length > 0 && (
-                  <div
-                    role="group"
-                    aria-label="Queued custom tags"
-                    className="flex flex-wrap gap-2"
+              <div className="min-w-0">
+                <label htmlFor="custom-tag-value" className={fieldLabelClass}>
+                  Tag Value
+                </label>
+                <input
+                  ref={tagValueInputRef}
+                  id="custom-tag-value"
+                  type="text"
+                  value={tagValueInput}
+                  onChange={(e) => {
+                    setTagValueInput(e.target.value);
+                    if (tagError) setTagError(null);
+                  }}
+                  onKeyDown={(e) => handleTagInputKeyDown(e, "value")}
+                  placeholder={tagValuePlaceholder}
+                  aria-invalid={Boolean(tagError && !tagValueInput.trim())}
+                  aria-describedby={tagError ? "custom-tag-error" : undefined}
+                  className={`w-full rounded-lg border bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${tagError && !tagValueInput.trim() ? "border-red-400" : "border-slate-500"} ${focusRingClass}`}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddCustomTag}
+                className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
+              >
+                + Add Tag
+              </button>
+            </div>
+
+            {tagError && (
+              <p id="custom-tag-error" className="text-xs font-medium text-red-300">
+                {tagError}
+              </p>
+            )}
+
+            {customTagEntries.length > 0 && (
+              <div
+                role="group"
+                aria-label="Queued custom tags"
+                className="flex flex-wrap gap-2"
+              >
+                {customTagEntries.map(([key, val]) => (
+                  <span
+                    key={key}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/90 py-1 pl-2.5 pr-1 text-xs text-slate-100"
                   >
-                    {customTagEntries.map(([key, val]) => (
-                      <span
-                        key={key}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/90 py-1 pl-2.5 pr-1 text-xs text-slate-100"
-                      >
-                        <span className="break-all font-medium text-slate-100">
-                          <span className="text-orange-300">{key}:</span> {val}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCustomTag(key)}
-                          aria-label={`Remove ${key} tag`}
-                          className={`min-h-8 rounded-md border border-slate-500 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </form>
-
-            <div
-              role="status"
-              aria-live="polite"
-              className="min-h-6 px-1 text-sm font-medium text-sky-400"
-            >
-              {announcement}
-            </div>
-          </div>
-
-          <div
-            role="region"
-            aria-label="Opponent tendencies by formation"
-            aria-busy={isLoadingTendencies}
-            tabIndex={0}
-            className={`overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70 ${focusRingClass}`}
-          >
-            <table className="w-full border-collapse text-left text-sm">
-              <caption className="border-b border-slate-800 bg-slate-900 px-4 py-3 text-left text-base font-semibold text-white">
-                Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
-              </caption>
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-900/50 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  <th scope="col" className="px-4 py-2.5">
-                    Formation
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Play Type
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
-                    Down &amp; Distance
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Plays
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Avg Yards
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Explosive (15+ yds)
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80">
-                {tendencies.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
-                      No plays match the current down filter.
-                    </td>
-                  </tr>
-                ) : (
-                  tendencies.map((row) => (
-                    <tr
-                      key={`${row.formation}-${row.playType}-${row.down}-${row.distanceBucket}`}
-                      className="transition hover:bg-slate-800/40"
+                    <span className="break-all font-medium text-slate-100">
+                      <span className="text-orange-300">{key}:</span> {val}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomTag(key)}
+                      aria-label={`Remove ${key} tag`}
+                      className={`min-h-8 rounded-md border border-slate-500 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
                     >
-                      <td className="px-4 py-2.5 font-medium text-slate-100">{row.formation}</td>
-                      <td className="px-4 py-2.5">
-                        <span className="inline-flex rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
-                          {row.playType}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-slate-200">
-                        {row.downAndDistance}
-                      </td>
-                      <td className="px-4 py-2.5 tabular-nums text-slate-200">{row.playCount}</td>
-                      <td className="px-4 py-2.5 tabular-nums font-medium text-slate-100">
-                        {row.avgYardsPerPlay.toFixed(2)}
-                      </td>
-                      <td className="px-4 py-2.5 tabular-nums text-amber-300">{row.explosivePlays}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {(totalPlayCount ?? recentPlays.length) > 0 && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70">
-              <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
-                <h3 className="text-base font-semibold text-white">
-                  Logged Play Timeline ({recentPlays.length})
-                </h3>
+                      Remove
+                    </button>
+                  </span>
+                ))}
               </div>
-              {recentPlays.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-slate-400">
-                  No logged plays match the current down filter.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-800/80">
-                  {recentPlays.map((play) => {
-                    const sec = Math.floor(play.timestampMs / 1000);
-                    return (
-                      <li
-                        key={play.eventId}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
+            )}
+          </div>
+        </form>
+
+        <div
+          role="status"
+          aria-live="polite"
+          className="min-h-6 px-1 text-sm font-medium text-sky-400"
+        >
+          {announcement}
+        </div>
+      </div>
+
+      <div
+        role="region"
+        aria-label="Opponent tendencies by formation"
+        aria-busy={isLoadingTendencies}
+        tabIndex={0}
+        className={`overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/70 ${focusRingClass}`}
+      >
+        <table className="w-full border-collapse text-left text-sm">
+          <caption className="border-b border-slate-800 bg-slate-900 px-4 py-3 text-left text-base font-semibold text-white">
+            Opponent Tendencies by Formation{isLoadingTendencies ? " (updating...)" : ""}
+          </caption>
+          <thead>
+            <tr className="border-b border-slate-800 bg-slate-900/50 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <th scope="col" className="px-4 py-2.5">
+                Formation
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Play Type
+              </th>
+              <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
+                Down &amp; Distance
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Plays
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Avg Yards
+              </th>
+              <th scope="col" className="px-4 py-2.5">
+                Explosive (15+ yds)
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/80">
+            {tendencies.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                  No plays match the current down filter.
+                </td>
+              </tr>
+            ) : (
+              tendencies.map((row) => (
+                <tr
+                  key={`${row.formation}-${row.playType}-${row.down}-${row.distanceBucket}`}
+                  className="transition hover:bg-slate-800/40"
+                >
+                  <td className="px-4 py-2.5 font-medium text-slate-100">{row.formation}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="inline-flex rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
+                      {row.playType}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 whitespace-nowrap text-slate-200">
+                    {row.downAndDistance}
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums text-slate-200">{row.playCount}</td>
+                  <td className="px-4 py-2.5 tabular-nums font-medium text-slate-100">
+                    {row.avgYardsPerPlay.toFixed(2)}
+                  </td>
+                  <td className="px-4 py-2.5 tabular-nums text-amber-300">{row.explosivePlays}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {(totalPlayCount ?? recentPlays.length) > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+          <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
+            <h3 className="text-base font-semibold text-white">
+              Logged Play Timeline ({recentPlays.length})
+            </h3>
+          </div>
+          {recentPlays.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-slate-400">
+              No logged plays match the current down filter.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-800/80">
+              {recentPlays.map((play) => {
+                const sec = Math.floor(play.timestampMs / 1000);
+                return (
+                  <li
+                    key={play.eventId}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
+                  >
+                    <span className="flex flex-wrap items-center gap-2 text-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => handleJumpToTimestamp(sec)}
+                        className={`min-h-8 rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
                       >
-                        <span className="flex flex-wrap items-center gap-2 text-slate-200">
-                          <button
-                            type="button"
-                            onClick={() => handleJumpToTimestamp(sec)}
-                            className={`min-h-8 rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
-                          >
-                            Jump to {sec}s
-                          </button>{" "}
-                          <strong className="font-semibold text-white">
-                            Q{play.quarter} ({play.down}&amp;{play.distance})
-                          </strong>{" "}
-                          — {play.formation} | {play.playType} | {play.yardsGained} yds
-                          {play.isExplosive && (
-                            <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
-                              [Explosive]
-                            </span>
-                          )}
-                          {play.customTags && Object.keys(play.customTags).length > 0 && (
-                            <span className="text-xs text-slate-400">
-                              (
-                              {Object.entries(play.customTags)
-                                .map(([k, v]) => `${k}: ${v}`)
-                                .join(", ")}
-                              )
-                            </span>
-                          )}
+                        Jump to {sec}s
+                      </button>{" "}
+                      <strong className="font-semibold text-white">
+                        Q{play.quarter} ({play.down}&amp;{play.distance})
+                      </strong>{" "}
+                      — {play.formation} | {play.playType} | {play.yardsGained} yds
+                      {play.isExplosive && (
+                        <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
+                          [Explosive]
                         </span>
-                        <button
-                          type="button"
-                          aria-label={`Delete play at ${sec} seconds`}
-                          onClick={() => onDeletePlay(play.eventId)}
-                          className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
-                        >
-                          Delete
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )
-          }
-        </section >
-      );
-    };
+                      )}
+                      {play.customTags && Object.keys(play.customTags).length > 0 && (
+                        <span className="text-xs text-slate-400">
+                          (
+                          {Object.entries(play.customTags)
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(", ")}
+                          )
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Delete play at ${sec} seconds`}
+                      onClick={() => onDeletePlay(play.eventId)}
+                      className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
+                    >
+                      Delete
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )
+      }
+    </section >
+  );
+};
