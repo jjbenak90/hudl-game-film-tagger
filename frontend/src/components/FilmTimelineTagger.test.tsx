@@ -509,17 +509,28 @@ describe("FilmTimelineTagger", () => {
     await user.tab();
     expect(timestampInput.value).toBe("0");
 
-    // Negative yards work cleanly after clearing default 0
+    // Negative yards work cleanly both directly from default 0 and after clearing, plus ArrowDown/Up
     const yardsInput = (await screen.findByRole("spinbutton", {
       name: "Yards Gained",
     })) as HTMLInputElement;
-    await user.clear(yardsInput);
-    await user.type(yardsInput, "-5");
+    expect(yardsInput.value).toBe("0");
+
+    await user.click(yardsInput);
+    await user.keyboard("-5");
     expect(yardsInput.value).toBe("-5");
+
+    await user.clear(yardsInput);
+    await user.type(yardsInput, "-8");
+    expect(yardsInput.value).toBe("-8");
+
+    await user.keyboard("{ArrowUp}");
+    expect(yardsInput.value).toBe("-7");
+    await user.keyboard("{ArrowDown}");
+    expect(yardsInput.value).toBe("-8");
 
     await user.click(await screen.findByRole("button", { name: "Log Play Tag" }));
     expect(onTagPlay).toHaveBeenCalledWith(
-      expect.objectContaining({ timestampMs: 0, yardsGained: -5, isExplosive: false })
+      expect.objectContaining({ timestampMs: 0, yardsGained: -8, isExplosive: false })
     );
   });
 });

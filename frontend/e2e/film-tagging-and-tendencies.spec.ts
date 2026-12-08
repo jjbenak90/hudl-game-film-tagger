@@ -170,14 +170,29 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await page.keyboard.type("120");
     await expect(timestampInput).toHaveValue("120");
 
-    // Yards Gained supports typing directly over default 0 and negative yardage
+    // Yards Gained supports key-by-key negative entry directly from default 0, from empty, and via ArrowDown
     const yardsInput = page.getByRole("spinbutton", { name: "Yards Gained" });
     await yardsInput.click();
     await page.keyboard.press("End");
-    await page.keyboard.type("14");
-    await expect(yardsInput).toHaveValue("14");
-
-    await yardsInput.fill("-6");
+    await page.keyboard.type("-6");
     await expect(yardsInput).toHaveValue("-6");
+
+    // Clear and type "-" then "12" key-by-key in real Chromium
+    await yardsInput.selectText();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("-");
+    await expect(yardsInput).toHaveValue("-");
+    await page.keyboard.type("12");
+    await expect(yardsInput).toHaveValue("-12");
+
+    // ArrowUp / ArrowDown stepping works on spinbutton
+    await page.keyboard.press("ArrowUp");
+    await expect(yardsInput).toHaveValue("-11");
+    await page.keyboard.press("ArrowDown");
+    await expect(yardsInput).toHaveValue("-12");
+
+    // Submit the negative play and verify -12 yds is logged
+    await page.getByRole("button", { name: "Log Play Tag" }).click();
+    await expect(page.getByRole("listitem").first()).toContainText("-12 yds");
   });
 });
