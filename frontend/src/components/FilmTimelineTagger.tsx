@@ -62,327 +62,354 @@ const CUSTOM_TAG_VALUE_PLACEHOLDERS: Record<string, string> = {
   result: "e.g. TD, 1st Down",
 };
 
-  function normalizeNumericInput(raw: string): string {
-    if (raw === "") return "";
-      return raw.replace(/^0+(?=\d)/, "");
-    }
+function normalizeNumericInput(raw: string): string {
+  if (raw === "") return "";
+  return raw.replace(/^0+(?=\d)/, "");
+}
 
-    function normalizeSignedIntegerInput(raw: string): string {
-      const trimmed = raw.trim();
-      if (trimmed === "") return "";
-      if (trimmed === "-" || trimmed === "0-" || trimmed === "-0") return "-";
-      const isNegative = trimmed.startsWith("-");
-      const digits = (isNegative ? trimmed.slice(1) : trimmed).replace(/\D/g, "");
-      if (digits === "") return isNegative ? "-" : "";
-      const stripped = digits.replace(/^0+(?=\d)/, "");
-      if (isNegative) {
-        return stripped === "0" ? "-" : `-${stripped}`;
-      }
-      return stripped;
-    }
+function normalizeSignedIntegerInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === "") return "";
+  if (trimmed === "-" || trimmed === "0-" || trimmed === "-0") return "-";
+  const isNegative = trimmed.startsWith("-");
+  const digits = (isNegative ? trimmed.slice(1) : trimmed).replace(/\D/g, "");
+  if (digits === "") return isNegative ? "-" : "";
+  const stripped = digits.replace(/^0+(?=\d)/, "");
+  if (isNegative) {
+    return stripped === "0" ? "-" : `-${stripped}`;
+  }
+  return stripped;
+}
 
-    export const FilmTimelineTagger: React.FC<Props> = ({
-      initialFilmUrl,
-      tendencies,
-      isLoadingTendencies = false,
-      recentPlays,
-      totalPlayCount,
-      onTagPlay,
-      onDeletePlay,
-      onSaveFilmUrl,
-    }) => {
-      const resolvedInitialUrl = initialFilmUrl === undefined ? DEFAULT_FILM_URL : (initialFilmUrl ?? "");
-      const [filmUrlInput, setFilmUrlInput] = useState(resolvedInitialUrl);
-      const [videoId, setVideoId] = useState<string | null>(() => extractYouTubeId(resolvedInitialUrl));
-      const [filmUrlError, setFilmUrlError] = useState<string | null>(null);
-      const [isSavingFilm, setIsSavingFilm] = useState(false);
-      const [seekSeconds, setSeekSeconds] = useState(0);
+export const FilmTimelineTagger: React.FC<Props> = ({
+  initialFilmUrl,
+  tendencies,
+  isLoadingTendencies = false,
+  recentPlays,
+  totalPlayCount,
+  onTagPlay,
+  onDeletePlay,
+  onSaveFilmUrl,
+}) => {
+  const resolvedInitialUrl = initialFilmUrl === undefined ? DEFAULT_FILM_URL : (initialFilmUrl ?? "");
+  const [filmUrlInput, setFilmUrlInput] = useState(resolvedInitialUrl);
+  const [videoId, setVideoId] = useState<string | null>(() => extractYouTubeId(resolvedInitialUrl));
+  const [filmUrlError, setFilmUrlError] = useState<string | null>(null);
+  const [isSavingFilm, setIsSavingFilm] = useState(false);
+  const [seekState, setSeekState] = useState({ seconds: 0, nonce: 0 });
 
-      const [filmSeconds, setFilmSeconds] = useState("0");
-      const [quarter, setQuarter] = useState("1");
-      const [down, setDown] = useState("1");
-      const [distance, setDistance] = useState("10");
-      const [formation, setFormation] = useState("Trips Right");
-      const [playType, setPlayType] = useState("PASS");
-      const [yardsGained, setYardsGained] = useState("0");
-      const [customTags, setCustomTags] = useState<Record<string, string>>({});
-      const [tagKeyInput, setTagKeyInput] = useState("");
-      const [tagValueInput, setTagValueInput] = useState("");
-      const [tagError, setTagError] = useState<string | null>(null);
-      const [announcement, setAnnouncement] = useState("");
-      const [isSubmitting, setIsSubmitting] = useState(false);
-      const playTypeSelectRef = useRef<HTMLSelectElement | null>(null);
-      const tagValueInputRef = useRef<HTMLInputElement | null>(null);
+  const [filmSeconds, setFilmSeconds] = useState("0");
+  const [quarter, setQuarter] = useState("1");
+  const [down, setDown] = useState("1");
+  const [distance, setDistance] = useState("10");
+  const [formation, setFormation] = useState("Trips Right");
+  const [playType, setPlayType] = useState("PASS");
+  const [yardsGained, setYardsGained] = useState("0");
+  const [customTags, setCustomTags] = useState<Record<string, string>>({});
+  const [tagKeyInput, setTagKeyInput] = useState("");
+  const [tagValueInput, setTagValueInput] = useState("");
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const playTypeSelectRef = useRef<HTMLSelectElement | null>(null);
+  const tagValueInputRef = useRef<HTMLInputElement | null>(null);
+  const filmUrlInputRef = useRef<HTMLInputElement | null>(null);
+  const videoContainerRef = useRef<HTMLDivElement | null>(null);
 
-      const handleNumericChange = (
-        e: React.ChangeEvent<HTMLInputElement>,
+  const handleNumericChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
     setter: React.Dispatch<React.SetStateAction<string>>
-      ) => {
-        const normalized = normalizeNumericInput(e.target.value);
-        if (e.target.value !== normalized) {
-          e.target.value = normalized;
-        }
-        setter(normalized);
-      };
+  ) => {
+    const normalized = normalizeNumericInput(e.target.value);
+    if (e.target.value !== normalized) {
+      e.target.value = normalized;
+    }
+    setter(normalized);
+  };
 
-      const handleYardsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const normalized = normalizeSignedIntegerInput(e.target.value);
-        if (e.target.value !== normalized) {
-          e.target.value = normalized;
-        }
-        setYardsGained(normalized);
-      };
+  const handleYardsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const normalized = normalizeSignedIntegerInput(e.target.value);
+    if (e.target.value !== normalized) {
+      e.target.value = normalized;
+    }
+    setYardsGained(normalized);
+  };
 
-      const handleYardsKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-          e.preventDefault();
-          const current = Number(yardsGained);
-          const base = Number.isFinite(current) ? Math.trunc(current) : 0;
-          const next = e.key === "ArrowUp" ? base + 1 : base - 1;
-          setYardsGained(String(next));
-        }
-      };
+  const handleYardsKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const current = Number(yardsGained);
+      const base = Number.isFinite(current) ? Math.trunc(current) : 0;
+      const next = e.key === "ArrowUp" ? base + 1 : base - 1;
+      setYardsGained(String(next));
+    }
+  };
 
-      const handleNumericBlur = (
-        value: string,
-        fallback: string,
-        setter: React.Dispatch<React.SetStateAction<string>>
-      ) => {
-        if (value === "" || value === "-") {
-          setter(fallback);
-        }
-      };
+  const handleNumericBlur = (
+    value: string,
+    fallback: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    if (value === "" || value === "-") {
+      setter(fallback);
+    }
+  };
 
-      useEffect(() => {
-        const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
-          KeyR: { value: "RUN", label: "Run" },
-          KeyP: { value: "PASS", label: "Pass" },
-          KeyA: { value: "PLAY_ACTION", label: "Play Action" },
-        };
+  useEffect(() => {
+    const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
+      KeyR: { value: "RUN", label: "Run" },
+      KeyP: { value: "PASS", label: "Pass" },
+      KeyA: { value: "PLAY_ACTION", label: "Play Action" },
+    };
 
-        const handleKeyDown = (e: KeyboardEvent) => {
-          if (e.ctrlKey || e.metaKey) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
 
-          const match = HOTKEY_MAP[e.code];
-          if (!match) return;
+      const match = HOTKEY_MAP[e.code];
+      if (!match) return;
 
-          const isFocusedSingleKey =
-            !e.altKey && !e.shiftKey && e.target === playTypeSelectRef.current;
-          const isAltShortcut = e.altKey;
+      const isFocusedSingleKey =
+        !e.altKey && !e.shiftKey && e.target === playTypeSelectRef.current;
+      const isAltShortcut = e.altKey;
 
-          if (!isFocusedSingleKey && !isAltShortcut) return;
+      if (!isFocusedSingleKey && !isAltShortcut) return;
 
-          e.preventDefault();
-          setPlayType(match.value);
-          setAnnouncement(`Play type set to ${match.label}`);
-        };
+      e.preventDefault();
+      setPlayType(match.value);
+      setAnnouncement(`Play type set to ${match.label}`);
+    };
 
-        document.addEventListener("keydown", handleKeyDown, { capture: true });
-        return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
-      }, []);
+    document.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
+  }, []);
 
-      const handleLoadFilm = async (e: React.FormEvent) => {
-        e.preventDefault();
-        const trimmed = filmUrlInput.trim();
-        const parsedId = extractYouTubeId(trimmed);
-        setVideoId(parsedId);
-        setSeekSeconds(0);
-        if (!parsedId) {
-          const errorText = "Enter a valid YouTube URL or 11-character video ID.";
-          setFilmUrlError(errorText);
-          setAnnouncement(errorText);
-          return;
-        }
+  const handleLoadFilm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = filmUrlInput.trim();
+    const parsedId = extractYouTubeId(trimmed);
+    setVideoId(parsedId);
+    setSeekState({ seconds: 0, nonce: 0 });
+    if (!parsedId) {
+      const errorText = "Enter a valid YouTube URL or 11-character video ID.";
+      setFilmUrlError(errorText);
+      setAnnouncement(errorText);
+      return;
+    }
 
-        setFilmUrlError(null);
-        if (!onSaveFilmUrl) {
-          setAnnouncement(`Loaded YouTube game film (${parsedId}).`);
-          return;
-        }
+    setFilmUrlError(null);
+    if (!onSaveFilmUrl) {
+      setAnnouncement(`Loaded YouTube game film (${parsedId}).`);
+      return;
+    }
 
-        setIsSavingFilm(true);
-        try {
-          await onSaveFilmUrl(trimmed);
-          setAnnouncement(`Loaded and saved YouTube game film (${parsedId}).`);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Failed to save film URL";
-          const errorText = `Loaded film locally, but could not save to game: ${msg}`;
-          setFilmUrlError(errorText);
-          setAnnouncement(errorText);
-        } finally {
-          setIsSavingFilm(false);
-        }
-      };
+    setIsSavingFilm(true);
+    try {
+      await onSaveFilmUrl(trimmed);
+      setAnnouncement(`Loaded and saved YouTube game film (${parsedId}).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save film URL";
+      const errorText = `Loaded film locally, but could not save to game: ${msg}`;
+      setFilmUrlError(errorText);
+      setAnnouncement(errorText);
+    } finally {
+      setIsSavingFilm(false);
+    }
+  };
 
-      const handleSelectPresetKey = (presetKey: string) => {
-        setTagKeyInput(presetKey);
-        if (tagError) setTagError(null);
-        tagValueInputRef.current?.focus();
-      };
+  const handleJumpToTimestamp = (sec: number) => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scrollBehavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
 
-      const handleAddCustomTag = () => {
-        const key = tagKeyInput.trim();
-        const val = tagValueInput.trim();
-        if (!key || !val) {
-          const errorText = "Enter both a Tag Key and Tag Value.";
-          setTagError(errorText);
-          setAnnouncement(errorText);
-          return;
-        }
-        setCustomTags((prev) => ({ ...prev, [key]: val }));
-        setTagKeyInput("");
-        setTagValueInput("");
-        setTagError(null);
-        setAnnouncement(`Added custom tag ${key}: ${val}.`);
-      };
+    if (!videoId) {
+      filmUrlInputRef.current?.scrollIntoView?.({ behavior: scrollBehavior, block: "center" });
+      filmUrlInputRef.current?.focus({ preventScroll: true });
+      setAnnouncement(`No game film loaded yet. Enter a YouTube Film URL to jump to ${sec}s.`);
+      return;
+    }
 
-      const handleRemoveCustomTag = (key: string) => {
-        setCustomTags((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-        setAnnouncement(`Removed custom tag ${key}.`);
-      };
+    setSeekState((prev) => ({ seconds: sec, nonce: prev.nonce + 1 }));
+    videoContainerRef.current?.scrollIntoView?.({ behavior: scrollBehavior, block: "center" });
+    videoContainerRef.current?.focus({ preventScroll: true });
+    setAnnouncement(`Jumped game film to ${sec}s.`);
+  };
 
-      const handleTagInputKeyDown = (
-        e: React.KeyboardEvent<HTMLInputElement>,
-        field: "key" | "value"
-      ) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        if (field === "key" && tagKeyInput.trim() && !tagValueInput.trim()) {
-          tagValueInputRef.current?.focus();
-          return;
-        }
-        handleAddCustomTag();
-      };
+  const handleSelectPresetKey = (presetKey: string) => {
+    setTagKeyInput(presetKey);
+    if (tagError) setTagError(null);
+    tagValueInputRef.current?.focus();
+  };
 
-      const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        const pendingKey = tagKeyInput.trim();
-        const pendingVal = tagValueInput.trim();
-        if (Boolean(pendingKey) !== Boolean(pendingVal)) {
-          const errorText = "Enter both a Tag Key and Tag Value, or clear the partial tag before logging.";
-          setTagError(errorText);
-          setAnnouncement(errorText);
-          return;
-        }
+  const handleAddCustomTag = () => {
+    const key = tagKeyInput.trim();
+    const val = tagValueInput.trim();
+    if (!key || !val) {
+      const errorText = "Enter both a Tag Key and Tag Value.";
+      setTagError(errorText);
+      setAnnouncement(errorText);
+      return;
+    }
+    setCustomTags((prev) => ({ ...prev, [key]: val }));
+    setTagKeyInput("");
+    setTagValueInput("");
+    setTagError(null);
+    setAnnouncement(`Added custom tag ${key}: ${val}.`);
+  };
 
-        const mergedTags: Record<string, string> = { ...customTags };
-        if (pendingKey && pendingVal) {
-          mergedTags[pendingKey] = pendingVal;
-        }
-        const hasCustomTags = Object.keys(mergedTags).length > 0;
+  const handleRemoveCustomTag = (key: string) => {
+    setCustomTags((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setAnnouncement(`Removed custom tag ${key}.`);
+  };
 
-        const parsedFilmSeconds = Math.max(0, Number(filmSeconds) || 0);
-        const parsedQuarter = Math.min(5, Math.max(1, Math.trunc(Number(quarter) || 1)));
-        const parsedDown = Math.min(4, Math.max(1, Math.trunc(Number(down) || 1)));
-        const parsedDistance = Math.min(99, Math.max(1, Math.trunc(Number(distance) || 10)));
-        const parsedYardsGained = Math.trunc(Number(yardsGained) || 0);
-        const timestampMs = Math.max(0, Math.round(parsedFilmSeconds * 1000));
-        setIsSubmitting(true);
-        try {
-          await onTagPlay({
-            timestampMs,
-            quarter: parsedQuarter,
-            down: parsedDown,
-            distance: parsedDistance,
-            formation: formation.trim() || "Unknown",
-            playType,
-            yardsGained: parsedYardsGained,
-            isExplosive: parsedYardsGained >= 15,
-            ...(hasCustomTags ? { customTags: mergedTags } : {}),
-          });
-          setCustomTags({});
-          setTagKeyInput("");
-          setTagValueInput("");
-          setTagError(null);
-          setAnnouncement(
-            `Tagged Q${parsedQuarter} ${parsedDown}&${parsedDistance} ${formation} ${playType} at ${parsedFilmSeconds}s for ${parsedYardsGained} yards.`
-          );
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Failed to save play tag";
-          setAnnouncement(`Error saving play tag: ${msg}`);
-        } finally {
-          setIsSubmitting(false);
-        }
-      };
+  const handleTagInputKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    field: "key" | "value"
+  ) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (field === "key" && tagKeyInput.trim() && !tagValueInput.trim()) {
+      tagValueInputRef.current?.focus();
+      return;
+    }
+    handleAddCustomTag();
+  };
 
-      const tagValuePlaceholder =
-        CUSTOM_TAG_VALUE_PLACEHOLDERS[tagKeyInput.trim()] ?? "e.g. Cover 3";
-      const customTagEntries = Object.entries(customTags);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pendingKey = tagKeyInput.trim();
+    const pendingVal = tagValueInput.trim();
+    if (Boolean(pendingKey) !== Boolean(pendingVal)) {
+      const errorText = "Enter both a Tag Key and Tag Value, or clear the partial tag before logging.";
+      setTagError(errorText);
+      setAnnouncement(errorText);
+      return;
+    }
 
-      return (
-        <section aria-labelledby="film-tagger-heading" className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="film-tagger-heading" className="text-lg font-semibold text-white">
-              Game Film Play Breakdown
-            </h2>
-            <span className="text-xs text-slate-400">
-              Hotkeys:{" "}
-              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
-                Alt+Shift+R/P/A
-              </kbd>{" "}
-              (or{" "}
-              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">R</kbd>/
-              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">P</kbd>/
-              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">A</kbd> when
-              Play Type is focused)
-            </span>
-          </div>
+    const mergedTags: Record<string, string> = { ...customTags };
+    if (pendingKey && pendingVal) {
+      mergedTags[pendingKey] = pendingVal;
+    }
+    const hasCustomTags = Object.keys(mergedTags).length > 0;
 
-          <form
-            onSubmit={handleLoadFilm}
-            className="rounded-xl border border-slate-800 bg-slate-900/70 p-3"
+    const parsedFilmSeconds = Math.max(0, Number(filmSeconds) || 0);
+    const parsedQuarter = Math.min(5, Math.max(1, Math.trunc(Number(quarter) || 1)));
+    const parsedDown = Math.min(4, Math.max(1, Math.trunc(Number(down) || 1)));
+    const parsedDistance = Math.min(99, Math.max(1, Math.trunc(Number(distance) || 10)));
+    const parsedYardsGained = Math.trunc(Number(yardsGained) || 0);
+    const timestampMs = Math.max(0, Math.round(parsedFilmSeconds * 1000));
+    setIsSubmitting(true);
+    try {
+      await onTagPlay({
+        timestampMs,
+        quarter: parsedQuarter,
+        down: parsedDown,
+        distance: parsedDistance,
+        formation: formation.trim() || "Unknown",
+        playType,
+        yardsGained: parsedYardsGained,
+        isExplosive: parsedYardsGained >= 15,
+        ...(hasCustomTags ? { customTags: mergedTags } : {}),
+      });
+      setCustomTags({});
+      setTagKeyInput("");
+      setTagValueInput("");
+      setTagError(null);
+      setAnnouncement(
+        `Tagged Q${parsedQuarter} ${parsedDown}&${parsedDistance} ${formation} ${playType} at ${parsedFilmSeconds}s for ${parsedYardsGained} yards.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save play tag";
+      setAnnouncement(`Error saving play tag: ${msg}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const tagValuePlaceholder =
+    CUSTOM_TAG_VALUE_PLACEHOLDERS[tagKeyInput.trim()] ?? "e.g. Cover 3";
+  const customTagEntries = Object.entries(customTags);
+
+  return (
+    <section aria-labelledby="film-tagger-heading" className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="film-tagger-heading" className="text-lg font-semibold text-white">
+          Game Film Play Breakdown
+        </h2>
+        <span className="text-xs text-slate-400">
+          Hotkeys:{" "}
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">
+            Alt+Shift+R/P/A
+          </kbd>{" "}
+          (or{" "}
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">R</kbd>/
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">P</kbd>/
+          <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-200">A</kbd> when
+          Play Type is focused)
+        </span>
+      </div>
+
+      <form
+        onSubmit={handleLoadFilm}
+        className="rounded-xl border border-slate-800 bg-slate-900/70 p-3"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label
+            htmlFor="yt-url-input"
+            className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-300"
           >
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label
-                htmlFor="yt-url-input"
-                className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-300"
-              >
-                YouTube Film URL:
-              </label>
-              <input
-                id="yt-url-input"
-                placeholder="https://www.youtube.com/watch?v=..."
-                aria-invalid={Boolean(filmUrlError)}
-                aria-describedby={filmUrlError ? "yt-url-error" : undefined}
-                className={`min-w-0 flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${filmUrlError ? "border-red-400" : "border-slate-500"
-                  } ${focusRingClass}`}
-                value={filmUrlInput}
-                onChange={(e) => {
-                  setFilmUrlInput(e.target.value);
-                  if (filmUrlError) setFilmUrlError(null);
-                }}
-              />
-              <button
-                type="submit"
-                disabled={isSavingFilm}
-                className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
-              >
-                {isSavingFilm ? "Saving Film..." : "Load Film"}
-              </button>
-            </div>
-            {filmUrlError && (
-              <p id="yt-url-error" className="mt-2 text-xs font-medium text-red-300">
-                {filmUrlError}
-              </p>
-            )}
-          </form>
+            YouTube Film URL:
+          </label>
+          <input
+            ref={filmUrlInputRef}
+            id="yt-url-input"
+            placeholder="https://www.youtube.com/watch?v=..."
+            aria-invalid={Boolean(filmUrlError)}
+            aria-describedby={filmUrlError ? "yt-url-error" : undefined}
+            className={`min-w-0 flex-1 rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${filmUrlError ? "border-red-400" : "border-slate-500"
+              } ${focusRingClass}`}
+            value={filmUrlInput}
+            onChange={(e) => {
+              setFilmUrlInput(e.target.value);
+              if (filmUrlError) setFilmUrlError(null);
+            }}
+          />
+          <button
+            type="submit"
+            disabled={isSavingFilm}
+            className={`min-h-9 shrink-0 rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
+          >
+            {isSavingFilm ? "Saving Film..." : "Load Film"}
+          </button>
+        </div>
+        {filmUrlError && (
+          <p id="yt-url-error" className="mt-2 text-xs font-medium text-red-300">
+            {filmUrlError}
+          </p>
+        )}
+      </form>
 
-          {videoId && (
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-black shadow-lg">
-              <iframe
-                key={`${videoId}-${seekSeconds}`}
-                className="aspect-video w-full"
-                src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekSeconds}&autoplay=${seekSeconds > 0 ? 1 : 0}&playsinline=1`}
-                title="YouTube game film player"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
+      {videoId && (
+          <div
+            ref={videoContainerRef}
+            tabIndex={-1}
+            className={`scroll-mt-4 overflow-hidden rounded-xl border border-slate-800 bg-black shadow-lg ${focusRingClass}`}
+          >
+            <iframe
+              key={`${videoId}-${seekState.seconds}-${seekState.nonce}`}
+              className="aspect-video w-full"
+              src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekState.seconds}&autoplay=${seekState.nonce > 0 ? 1 : 0}&playsinline=1`}
+              title="YouTube game film player"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
           )}
 
           <div className="space-y-2">
@@ -722,7 +749,7 @@ const CUSTOM_TAG_VALUE_PLACEHOLDERS: Record<string, string> = {
                         <span className="flex flex-wrap items-center gap-2 text-slate-200">
                           <button
                             type="button"
-                            onClick={() => setSeekSeconds(sec)}
+                            onClick={() => handleJumpToTimestamp(sec)}
                             className={`min-h-8 rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
                           >
                             Jump to {sec}s

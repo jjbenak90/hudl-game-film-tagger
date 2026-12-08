@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Under Construction:** This application is still under active development. Features, API contracts, and data schemas may change.
 
-A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **82 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
+A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **83 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
 
 > [!NOTE]
 > This application was created with the help of AI.
@@ -143,7 +143,7 @@ For the fastest edit-refresh loop while using real MongoDB persistence:
 
 ---
 
-## Test Suite Inventory (82 Automated Tests)
+## Test Suite Inventory (83 Automated Tests)
 
 ### 1. Backend Integration Tests — **13 tests** (xUnit + `Testcontainers.MongoDb` + `WebApplicationFactory`)
 Requires Docker running (spins up an ephemeral `mongo:7.0` container automatically; never touches your local `hudl-film-mongo` database).
@@ -157,7 +157,7 @@ dotnet test backend/HudlFilmTagger.slnx
 | [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) | 6 | Compound index creation (`ix_team_date_playtype`), 3rd-down filtered aggregation, unfiltered aggregation ordering & empty downs, `GetGamesAsync` team filtering & descending date order, `GetGameByIdAsync` / `AppendPlayEventAsync` / `DeletePlayEventAsync` with `customTags` and malformed `ObjectId` guards, and Extended JSON `seed-games.json` ingestion & multi-team/multi-down aggregation |
 | [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs) | 7 | `GET /health`, full HTTP CRUD + tendencies lifecycle (`POST /api/games`, `GET`, `DELETE /api/games/{gameId}`, `POST /events` with auto `eventId` & `isExplosive`, `?down=3`/`?down=4`, `DELETE` `204`/`404`, direct Testcontainer DB verification), CORS header for `http://localhost:5173`, `filmUrl` creation/normalization/sharing/PATCH updates/clearing/validation, and `GET`/`POST`/`DELETE /api/teams` creation, deduplication (`409`), game-team merging, and cascade deletion |
 
-### 2. Frontend Unit, Component & Accessibility Tests — **43 tests** (Vitest + Testing Library + `axe-core`)
+### 2. Frontend Unit, Component & Accessibility Tests — **44 tests** (Vitest + Testing Library + `axe-core`)
 Runs fast offline in `jsdom` (no Docker needed).
 
 ```powershell
@@ -171,7 +171,7 @@ npm --prefix frontend run build        # tsc -b + Vite production bundle
 |---|---|---|
 | [`frontend/src/api/filmTaggerApi.test.ts`](frontend/src/api/filmTaggerApi.test.ts) | 10 | `listGames`, `createGame`, `deleteGame` (`204`/`404`/500), `listTeams`, `createTeam`, `deleteTeam` (`204`/`404`/500), `updateGameFilmUrl` (`PATCH`), `appendPlayEvent`, `deletePlayEvent` (`204`/`404`/500), `getTeamTendencies` URL encoding & query params, `AbortSignal`, and HTTP error formatting |
 | [`frontend/src/App.test.tsx`](frontend/src/App.test.tsx) | 12 | Live API loading, **Team:** dropdown filtering, `+ New Team` creation with duplicate validation, `Delete Team` confirmation + cascade delete, `Delete Game` confirmation + tendency refresh, down filtering (tendencies + timeline), error alert + `Retry` recovery, `+ New Game` creation/toggle + optional `filmUrl` validation + `aria-expanded`/`aria-controls`, per-game `filmUrl` switching & persistence, tagging & deleting plays, empty-games state, top-level `banner`/`main`/`region` landmarks + first-Tab skip link, zero inline styles, and WCAG AA contrast/focus/reflow/target-size classes |
-| [`frontend/src/components/FilmTimelineTagger.test.tsx`](frontend/src/components/FilmTimelineTagger.test.tsx) | 10 | Focus-scoped `R/P/A` + global `Alt+Shift+R/P/A` (WCAG 2.1.4) without hijacking typing or `Ctrl`/`Meta` shortcuts, all 4 YouTube URL formats + raw ID + inline `aria-invalid`/`aria-describedby` validation, `initialFilmUrl` + `onSaveFilmUrl` persistence & error states, numeric leading-zero & negative yards normalization + blur fallbacks, dynamic polymorphic `customTags` builder (presets, validation, removal, pending tag merge, hotkey safety), form submission (`timestampMs`, `isExplosive`, `"Saving..."` disabled state, error status), empty-filter timeline state, timestamp jumping, `aria-busy`, Label in Name (`Delete`, `Remove`), zero inline styles, and target-size/focus classes |
+| [`frontend/src/components/FilmTimelineTagger.test.tsx`](frontend/src/components/FilmTimelineTagger.test.tsx) | 11 | Focus-scoped `R/P/A` + global `Alt+Shift+R/P/A` (WCAG 2.1.4) without hijacking typing or `Ctrl`/`Meta` shortcuts, all 4 YouTube URL formats + raw ID + inline `aria-invalid`/`aria-describedby` validation, `initialFilmUrl` + `onSaveFilmUrl` persistence & error states, numeric leading-zero & negative yards normalization + blur fallbacks, dynamic polymorphic `customTags` builder (presets, validation, removal, pending tag merge, hotkey safety), form submission (`timestampMs`, `isExplosive`, `"Saving..."` disabled state, error status), empty-filter timeline state, timestamp jumping with video scroll/focus & no-film fallback, `aria-busy`, Label in Name (`Delete`, `Remove`), zero inline styles, and target-size/focus classes |
 | [`frontend/src/test/accessibility.test.tsx`](frontend/src/test/accessibility.test.tsx) | 9 | Automated `axe-core` WCAG 2.0/2.1/2.2 Level A & AA scans (0 violations) across loaded App, expanded `+ New Game`, expanded `+ New Team`, expanded `Delete Team` and `Delete Game` confirmations, API error alert, empty-games state, invalid YouTube URL + updating tendencies, and queued `customTags` + custom tag validation error |
 | [`frontend/src/styles/wcagContrast.test.ts`](frontend/src/styles/wcagContrast.test.ts) | 2 | Exact OKLCH → linear sRGB WCAG 2.1 relative luminance calculations asserting `>= 4.5:1` for all 14 text pairs (SC 1.4.3) and `>= 3.0:1` for all 7 UI border/focus pairs (SC 1.4.11 & 2.4.7) |
 

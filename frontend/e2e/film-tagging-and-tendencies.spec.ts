@@ -100,12 +100,28 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
       "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0&playsinline=1"
     );
 
-    // Jump to play timestamp updates iframe src with start & autoplay=1
-    await page.getByRole("button", { name: "Jump to 92s" }).click();
+    // Scroll down to the timeline so the video player is above the viewport, then click Jump to 92s
+    const jump92Btn = page.getByRole("button", { name: "Jump to 92s" });
+    await jump92Btn.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const beforeRect = await iframe.evaluate((el) => el.getBoundingClientRect().top);
+    expect(beforeRect).toBeLessThan(0);
+
+    // Jump to play timestamp updates iframe src with start & autoplay=1 and scrolls video back into view
+    await jump92Btn.click();
     await expect(iframe).toHaveAttribute(
       "src",
       "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=92&autoplay=1&playsinline=1"
     );
+    await expect
+      .poll(async () => {
+        const rect = await iframe.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, vh: window.innerHeight };
+        });
+        return rect.top >= -1 && rect.bottom <= rect.vh + 1;
+      })
+      .toBe(true);
 
     // All valid YouTube formats parse cleanly
     const formats = [

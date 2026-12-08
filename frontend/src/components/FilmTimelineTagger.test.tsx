@@ -629,4 +629,75 @@ describe("FilmTimelineTagger", () => {
     expect(tagKeyInput).toHaveValue("");
     expect(tagValueInput).toHaveValue("");
   });
+
+  it("scrolls and focuses the video player on Jump to Xs (including 0s) and falls back to URL input when no film is loaded", async () => {
+    const user = userEvent.setup();
+    const scrollIntoViewMock = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+    try {
+      const zeroSecondPlay: LoggedPlay[] = [
+        {
+          eventId: "zero-1",
+          timestampMs: 0,
+          quarter: 1,
+          down: 1,
+          distance: 10,
+          formation: "I-Form Right",
+          playType: "RUN",
+          yardsGained: 4,
+          isExplosive: false,
+        },
+        ...SAMPLE_PLAYS,
+      ];
+
+      const { unmount } = render(
+        <FilmTimelineTagger
+          gameId="g1"
+          tendencies={SAMPLE_TENDENCIES}
+          recentPlays={zeroSecondPlay}
+          onTagPlay={vi.fn().mockResolvedValue(undefined)}
+          onDeletePlay={vi.fn()}
+        />
+      );
+
+      const player = await screen.findByTitle("YouTube game film player");
+      const videoContainer = player.parentElement as HTMLElement;
+
+      await user.click(await screen.findByRole("button", { name: "Jump to 0s" }));
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+      expect(videoContainer).toHaveFocus();
+      expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+        "src",
+        "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=1&playsinline=1"
+      );
+      expect(await screen.findByRole("status")).toHaveTextContent("Jumped game film to 0s.");
+
+      // When no film is loaded, clicking Jump to 49s guides focus to the YouTube Film URL input
+      unmount();
+      scrollIntoViewMock.mockClear();
+
+      render(
+        <FilmTimelineTagger
+          gameId="g2"
+          initialFilmUrl=""
+          tendencies={SAMPLE_TENDENCIES}
+          recentPlays={SAMPLE_PLAYS}
+          onTagPlay={vi.fn().mockResolvedValue(undefined)}
+          onDeletePlay={vi.fn()}
+        />
+      );
+
+      const urlInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+      await user.click(await screen.findByRole("button", { name: "Jump to 49s" }));
+      expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+      expect(urlInput).toHaveFocus();
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "No game film loaded yet. Enter a YouTube Film URL to jump to 49s."
+      );
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
 });
