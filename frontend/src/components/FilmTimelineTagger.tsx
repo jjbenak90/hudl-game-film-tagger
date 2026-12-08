@@ -42,6 +42,18 @@ const focusRingClass =
 const fieldLabelClass = "mb-1 block text-xs font-medium text-slate-300";
 const fieldControlClass = `w-full rounded-lg border border-slate-500 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-orange-400 ${focusRingClass}`;
 
+function normalizeNumericInput(raw: string, allowNegative = false): string {
+  if (raw === "") return "";
+  if (allowNegative && raw === "-") return "-";
+  const isNegative = allowNegative && raw.startsWith("-");
+  const unsigned = isNegative ? raw.slice(1) : raw;
+  const stripped = unsigned.replace(/^0+(?=\d)/, "");
+  if (isNegative && stripped !== "0") {
+    return `-${stripped}`;
+  }
+  return stripped;
+}
+
 export const FilmTimelineTagger: React.FC<Props> = ({
   initialFilmUrl,
   tendencies,
@@ -59,16 +71,38 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   const [isSavingFilm, setIsSavingFilm] = useState(false);
   const [seekSeconds, setSeekSeconds] = useState(0);
 
-  const [filmSeconds, setFilmSeconds] = useState(0);
-  const [quarter, setQuarter] = useState(1);
-  const [down, setDown] = useState(1);
-  const [distance, setDistance] = useState(10);
+  const [filmSeconds, setFilmSeconds] = useState("0");
+  const [quarter, setQuarter] = useState("1");
+  const [down, setDown] = useState("1");
+  const [distance, setDistance] = useState("10");
   const [formation, setFormation] = useState("Trips Right");
   const [playType, setPlayType] = useState("PASS");
-  const [yardsGained, setYardsGained] = useState(0);
+  const [yardsGained, setYardsGained] = useState("0");
   const [announcement, setAnnouncement] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const playTypeSelectRef = useRef<HTMLSelectElement | null>(null);
+
+  const handleNumericChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    allowNegative = false
+  ) => {
+    const normalized = normalizeNumericInput(e.target.value, allowNegative);
+    if (e.target.value !== normalized) {
+      e.target.value = normalized;
+    }
+    setter(normalized);
+  };
+
+  const handleNumericBlur = (
+    value: string,
+    fallback: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    if (value === "" || value === "-") {
+      setter(fallback);
+    }
+  };
 
   useEffect(() => {
     const HOTKEY_MAP: Record<string, { value: string; label: string }> = {
@@ -133,21 +167,26 @@ export const FilmTimelineTagger: React.FC<Props> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const timestampMs = Math.max(0, Math.round(filmSeconds * 1000));
+    const parsedFilmSeconds = Math.max(0, Number(filmSeconds) || 0);
+    const parsedQuarter = Math.min(5, Math.max(1, Math.trunc(Number(quarter) || 1)));
+    const parsedDown = Math.min(4, Math.max(1, Math.trunc(Number(down) || 1)));
+    const parsedDistance = Math.min(99, Math.max(1, Math.trunc(Number(distance) || 10)));
+    const parsedYardsGained = Math.trunc(Number(yardsGained) || 0);
+    const timestampMs = Math.max(0, Math.round(parsedFilmSeconds * 1000));
     setIsSubmitting(true);
     try {
       await onTagPlay({
         timestampMs,
-        quarter,
-        down,
-        distance,
+        quarter: parsedQuarter,
+        down: parsedDown,
+        distance: parsedDistance,
         formation: formation.trim() || "Unknown",
         playType,
-        yardsGained,
-        isExplosive: yardsGained >= 15,
+        yardsGained: parsedYardsGained,
+        isExplosive: parsedYardsGained >= 15,
       });
       setAnnouncement(
-        `Tagged Q${quarter} ${down}&${distance} ${formation} ${playType} at ${filmSeconds}s for ${yardsGained} yards.`
+          `Tagged Q${parsedQuarter} ${parsedDown}&${parsedDistance} ${formation} ${playType} at ${parsedFilmSeconds}s for ${parsedYardsGained} yards.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to save play tag";
@@ -243,7 +282,8 @@ export const FilmTimelineTagger: React.FC<Props> = ({
               type="number"
               min={0}
               value={filmSeconds}
-              onChange={(e) => setFilmSeconds(Number(e.target.value))}
+              onChange={(e) => handleNumericChange(e, setFilmSeconds)}
+              onBlur={() => handleNumericBlur(filmSeconds, "0", setFilmSeconds)}
               className={fieldControlClass}
             />
           </div>
@@ -258,7 +298,8 @@ export const FilmTimelineTagger: React.FC<Props> = ({
               min={1}
               max={5}
               value={quarter}
-              onChange={(e) => setQuarter(Number(e.target.value))}
+              onChange={(e) => handleNumericChange(e, setQuarter)}
+              onBlur={() => handleNumericBlur(quarter, "1", setQuarter)}
               className={fieldControlClass}
             />
           </div>
@@ -273,7 +314,8 @@ export const FilmTimelineTagger: React.FC<Props> = ({
               min={1}
               max={4}
               value={down}
-              onChange={(e) => setDown(Number(e.target.value))}
+              onChange={(e) => handleNumericChange(e, setDown)}
+              onBlur={() => handleNumericBlur(down, "1", setDown)}
               className={fieldControlClass}
             />
           </div>
@@ -288,7 +330,8 @@ export const FilmTimelineTagger: React.FC<Props> = ({
               min={1}
               max={99}
               value={distance}
-              onChange={(e) => setDistance(Number(e.target.value))}
+              onChange={(e) => handleNumericChange(e, setDistance)}
+              onBlur={() => handleNumericBlur(distance, "10", setDistance)}
               className={fieldControlClass}
             />
           </div>
@@ -335,7 +378,8 @@ export const FilmTimelineTagger: React.FC<Props> = ({
               id="yards-input"
               type="number"
               value={yardsGained}
-              onChange={(e) => setYardsGained(Number(e.target.value))}
+              onChange={(e) => handleNumericChange(e, setYardsGained, true)}
+              onBlur={() => handleNumericBlur(yardsGained, "0", setYardsGained)}
               className={fieldControlClass}
             />
           </div>

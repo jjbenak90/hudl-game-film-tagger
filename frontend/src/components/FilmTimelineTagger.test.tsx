@@ -475,4 +475,51 @@ describe("FilmTimelineTagger", () => {
       await screen.findByText("No logged plays match the current down filter.")
     ).toBeInTheDocument();
   });
+
+  it("strips leading zeros when typing into numeric inputs and restores defaults on empty blur", async () => {
+    const user = userEvent.setup();
+    const onTagPlay = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={[]}
+        recentPlays={[]}
+        onTagPlay={onTagPlay}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    const timestampInput = (await screen.findByRole("spinbutton", {
+      name: "Timestamp (sec)",
+    })) as HTMLInputElement;
+    expect(timestampInput.value).toBe("0");
+
+    // Typing directly after default 0 strips the leading zero (never shows "0120" or "00")
+    await user.click(timestampInput);
+    await user.keyboard("0");
+    expect(timestampInput.value).toBe("0");
+
+    await user.keyboard("120");
+    expect(timestampInput.value).toBe("120");
+
+    // Clearing and blurring restores fallback "0"
+    await user.clear(timestampInput);
+    expect(timestampInput.value).toBe("");
+    await user.tab();
+    expect(timestampInput.value).toBe("0");
+
+    // Negative yards work cleanly after clearing default 0
+    const yardsInput = (await screen.findByRole("spinbutton", {
+      name: "Yards Gained",
+    })) as HTMLInputElement;
+    await user.clear(yardsInput);
+    await user.type(yardsInput, "-5");
+    expect(yardsInput.value).toBe("-5");
+
+    await user.click(await screen.findByRole("button", { name: "Log Play Tag" }));
+    expect(onTagPlay).toHaveBeenCalledWith(
+      expect.objectContaining({ timestampMs: 0, yardsGained: -5, isExplosive: false })
+    );
+  });
 });

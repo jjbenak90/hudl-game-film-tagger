@@ -151,4 +151,33 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
       "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0&playsinline=1"
     );
   });
+
+  test("strips leading zeros when typing into numeric tagger inputs in real Chromium", async ({
+    page,
+  }) => {
+    await setupStatefulMockApi(page);
+    await page.goto("/");
+
+    const timestampInput = page.getByRole("spinbutton", { name: "Timestamp (sec)" });
+    await expect(timestampInput).toHaveValue("0");
+
+    // Click and type directly next to default 0 (without clearing) -> displays "120", never "0120"
+    await timestampInput.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("0");
+    await expect(timestampInput).toHaveValue("0");
+
+    await page.keyboard.type("120");
+    await expect(timestampInput).toHaveValue("120");
+
+    // Yards Gained supports typing directly over default 0 and negative yardage
+    const yardsInput = page.getByRole("spinbutton", { name: "Yards Gained" });
+    await yardsInput.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("14");
+    await expect(yardsInput).toHaveValue("14");
+
+    await yardsInput.fill("-6");
+    await expect(yardsInput).toHaveValue("-6");
+  });
 });
