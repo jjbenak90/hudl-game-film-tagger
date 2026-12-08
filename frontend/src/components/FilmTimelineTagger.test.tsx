@@ -455,4 +455,24 @@ describe("FilmTimelineTagger", () => {
       "Loaded film locally, but could not save to game: API 500"
     );
   });
+
+  it("renders empty-filter timeline message when totalPlayCount > 0 but recentPlays is empty", async () => {
+    render(
+      <FilmTimelineTagger
+        gameId="g1"
+        tendencies={[]}
+        recentPlays={[]}
+        totalPlayCount={3}
+        onTagPlay={vi.fn().mockResolvedValue(undefined)}
+        onDeletePlay={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Logged Play Timeline (0)" })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("No logged plays match the current down filter.")
+    ).toBeInTheDocument();
+  });
 });

@@ -55,22 +55,27 @@ test.describe("Film tagging, YouTube player controls, and tendency analytics", (
     await page.reload();
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (6)" })).toBeVisible();
 
-    // Filter tendencies by 4th Down -> isolates our new 15-yard 4th & Long (7+) play
+    // Filter tendencies by 4th Down -> isolates our new 15-yard 4th & Long (7+) play in BOTH table and timeline
     const downFilter = page.getByRole("combobox", { name: "Filter Tendencies:" });
     await downFilter.selectOption("4");
     await expect(page.getByRole("cell", { name: "4th & Long (7+)" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "15.00" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "I-Form Right" })).not.toBeVisible();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (1)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Jump to 210s" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Jump to 160s" })).not.toBeVisible();
 
-    // Delete the 4th-down play -> 4th-down tendencies table shows empty filter state
+    // Delete the 4th-down play -> both tendencies table and timeline show empty filter state
     await page.getByRole("button", { name: "Delete play at 210 seconds" }).click();
-    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (0)" })).toBeVisible();
+    await expect(page.getByText("No logged plays match the current down filter.")).toBeVisible();
     await expect(
       page.getByRole("cell", { name: "No plays match the current down filter." })
     ).toBeVisible();
 
-    // Reset filter to All Downs and verify Down & Distance buckets + deletion persisted after reload
+    // Reset filter to All Downs and verify all 5 remaining plays + Down & Distance buckets persist
     await downFilter.selectOption("ALL");
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "2nd & Medium (4-6)" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "3rd & Medium (4-6)" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "22.00" })).toBeVisible();

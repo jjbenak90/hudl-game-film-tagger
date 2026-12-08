@@ -31,6 +31,7 @@ interface Props {
   tendencies: FormationTendency[];
   isLoadingTendencies?: boolean;
   recentPlays: LoggedPlay[];
+  totalPlayCount?: number;
   onTagPlay: (payload: Omit<LoggedPlay, "eventId">) => Promise<void>;
   onDeletePlay: (eventId: string) => Promise<void> | void;
   onSaveFilmUrl?: (filmUrl: string) => Promise<void>;
@@ -46,6 +47,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
   tendencies,
   isLoadingTendencies = false,
   recentPlays,
+  totalPlayCount,
   onTagPlay,
   onDeletePlay,
   onSaveFilmUrl,
@@ -394,9 +396,9 @@ export const FilmTimelineTagger: React.FC<Props> = ({
           <tbody className="divide-y divide-slate-800/80">
             {tendencies.length === 0 ? (
               <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
-                    No plays match the current down filter.
-                  </td>
+                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                  No plays match the current down filter.
+                </td>
               </tr>
             ) : (
               tendencies.map((row) => (
@@ -425,62 +427,69 @@ export const FilmTimelineTagger: React.FC<Props> = ({
         </table>
       </div>
 
-      {recentPlays.length > 0 && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70">
-          <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
-            <h3 className="text-base font-semibold text-white">
-              Logged Play Timeline ({recentPlays.length})
-            </h3>
-          </div>
-          <ul className="divide-y divide-slate-800/80">
-            {recentPlays.map((play) => {
-              const sec = Math.floor(play.timestampMs / 1000);
-              return (
-                <li
-                  key={play.eventId}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
-                >
-                  <span className="flex flex-wrap items-center gap-2 text-slate-200">
+        {(totalPlayCount ?? recentPlays.length) > 0 && (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+            <div className="border-b border-slate-800 bg-slate-900 px-4 py-3">
+              <h3 className="text-base font-semibold text-white">
+                Logged Play Timeline ({recentPlays.length})
+              </h3>
+            </div>
+                      {recentPlays.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-sm text-slate-400">
+                          No logged plays match the current down filter.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-slate-800/80">
+                          {recentPlays.map((play) => {
+                            const sec = Math.floor(play.timestampMs / 1000);
+                            return (
+                  <li
+                    key={play.eventId}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition hover:bg-slate-800/40"
+                  >
+                    <span className="flex flex-wrap items-center gap-2 text-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setSeekSeconds(sec)}
+                        className={`min-h-8 rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
+                      >
+                        Jump to {sec}s
+                      </button>{" "}
+                      <strong className="font-semibold text-white">
+                        Q{play.quarter} ({play.down}&amp;{play.distance})
+                      </strong>{" "}
+                      — {play.formation} | {play.playType} | {play.yardsGained} yds
+                      {play.isExplosive && (
+                        <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
+                          [Explosive]
+                        </span>
+                      )}
+                      {play.customTags && Object.keys(play.customTags).length > 0 && (
+                        <span className="text-xs text-slate-400">
+                          (
+                          {Object.entries(play.customTags)
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(", ")}
+                          )
+                        </span>
+                      )}
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setSeekSeconds(sec)}
-                      className={`min-h-8 rounded-md border border-orange-400/70 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-orange-300 transition hover:bg-orange-500/25 ${focusRingClass}`}
+                      aria-label={`Delete play at ${sec} seconds`}
+                      onClick={() => onDeletePlay(play.eventId)}
+                      className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
                     >
-                      Jump to {sec}s
-                    </button>{" "}
-                    <strong className="font-semibold text-white">
-                      Q{play.quarter} ({play.down}&amp;{play.distance})
-                    </strong>{" "}
-                    — {play.formation} | {play.playType} | {play.yardsGained} yds
-                    {play.isExplosive && (
-                      <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300">
-                        [Explosive]
-                      </span>
-                    )}
-                    {play.customTags && Object.keys(play.customTags).length > 0 && (
-                      <span className="text-xs text-slate-400">
-                        (
-                        {Object.entries(play.customTags)
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(", ")}
-                        )
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Delete play at ${sec} seconds`}
-                    onClick={() => onDeletePlay(play.eventId)}
-                    className={`min-h-8 rounded-md border border-slate-500 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-red-400/70 hover:bg-red-950/60 hover:text-red-200 ${focusRingClass}`}
-                  >
                     Delete
                   </button>
-                </li>
-              );
-            })}
+                  </li>
+            );
+              })}
           </ul>
-        </div>
-      )}
-    </section>
+        )}
+    </div>
+  )
+}
+    </section >
   );
 };

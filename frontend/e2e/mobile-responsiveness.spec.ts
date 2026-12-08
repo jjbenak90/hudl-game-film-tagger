@@ -333,9 +333,14 @@ test.describe("Mobile interactive flow at 375px", () => {
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
-    await page.getByRole("combobox", { name: "Filter Tendencies:" }).selectOption("3");
+    const downFilter = page.getByRole("combobox", { name: "Filter Tendencies:" });
+    await downFilter.selectOption("3");
     await expect(page.getByRole("cell", { name: "16.00" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (1)" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
+
+    await downFilter.selectOption("ALL");
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (5)" })).toBeVisible();
 
     await page.getByRole("button", { name: "Delete play at 180 seconds" }).click();
     await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();

@@ -101,10 +101,8 @@ describe("App (live API integration)", () => {
     expect(await screen.findByRole("cell", { name: "22.00" })).toBeInTheDocument();
 
     vi.mocked(api.getTeamTendencies).mockResolvedValueOnce([ALL_TENDENCIES[0]]);
-    await user.selectOptions(
-      await screen.findByRole("combobox", { name: "Filter Tendencies:" }),
-      "3"
-    );
+    const downFilterSelect = await screen.findByRole("combobox", { name: "Filter Tendencies:" });
+    await user.selectOptions(downFilterSelect, "3");
 
     await waitFor(() => {
       expect(api.getTeamTendencies).toHaveBeenCalledWith(
@@ -116,6 +114,30 @@ describe("App (live API integration)", () => {
     await waitFor(() => {
       expect(screen.queryByRole("cell", { name: "6.00" })).not.toBeInTheDocument();
     });
+
+    // Logged Play Timeline is also filtered to 3rd-down plays only
+    expect(
+      await screen.findByRole("heading", { name: "Logged Play Timeline (1)" })
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Jump to 49s" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Jump to 14s" })).not.toBeInTheDocument();
+
+    // Selecting a down with 0 matching plays shows empty-filter guidance in timeline
+    vi.mocked(api.getTeamTendencies).mockResolvedValueOnce([]);
+    await user.selectOptions(downFilterSelect, "4");
+    expect(
+      await screen.findByRole("heading", { name: "Logged Play Timeline (0)" })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("No logged plays match the current down filter.")
+    ).toBeInTheDocument();
+
+    // Resetting to All Downs restores all logged plays
+    vi.mocked(api.getTeamTendencies).mockResolvedValueOnce(ALL_TENDENCIES);
+    await user.selectOptions(downFilterSelect, "ALL");
+    expect(
+      await screen.findByRole("heading", { name: "Logged Play Timeline (2)" })
+    ).toBeInTheDocument();
   });
 
   it("shows an error alert when API is unreachable and recovers on Retry", async () => {
@@ -260,276 +282,276 @@ describe("App (live API integration)", () => {
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
-    it("exposes top-level banner, main, and region landmarks with keyboard-first skip link (WCAG 1.3.1, 2.4.1)", async () => {
-      const user = userEvent.setup();
-      render(<App />);
+  it("exposes top-level banner, main, and region landmarks with keyboard-first skip link (WCAG 1.3.1, 2.4.1)", async () => {
+    const user = userEvent.setup();
+    render(<App />);
 
-      const skipLink = await screen.findByRole("link", { name: "Skip to main content" });
-      const banner = await screen.findByRole("banner");
-      const main = await screen.findByRole("main");
-      const breakdownRegion = await screen.findByRole("region", {
-        name: "Game Film Play Breakdown",
-      });
-
-      expect(skipLink).toHaveAttribute("href", "#main-content");
-      expect(skipLink).toHaveClass("focus:bg-orange-500", "focus:text-slate-950");
-      expect(main).toHaveAttribute("id", "main-content");
-      expect(main).toHaveAttribute("tabindex", "-1");
-      expect(main).not.toContainElement(banner);
-      expect(main).toContainElement(breakdownRegion);
-
-      await user.tab();
-      expect(skipLink).toHaveFocus();
+    const skipLink = await screen.findByRole("link", { name: "Skip to main content" });
+    const banner = await screen.findByRole("banner");
+    const main = await screen.findByRole("main");
+    const breakdownRegion = await screen.findByRole("region", {
+      name: "Game Film Play Breakdown",
     });
 
-      it("applies AA contrast, focus, 320px reflow, and >=24px target sizing across all App controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7, 2.5.8)", async () => {
-        const user = userEvent.setup();
-        vi.mocked(api.listGames)
-          .mockRejectedValueOnce(new Error("API offline"))
-          .mockResolvedValueOnce([SEEDED_GAME]);
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    expect(skipLink).toHaveClass("focus:bg-orange-500", "focus:text-slate-950");
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(main).toHaveAttribute("tabindex", "-1");
+    expect(main).not.toContainElement(banner);
+    expect(main).toContainElement(breakdownRegion);
 
-        render(<App />);
+    await user.tab();
+    expect(skipLink).toHaveFocus();
+  });
 
-        // Error alert reflow + Retry button border, focus contrast, and minimum target size
-        const alert = await screen.findByRole("alert");
-        expect(alert).toHaveClass("flex-wrap");
-        const retryBtn = await screen.findByRole("button", { name: "Retry" });
-        expect(retryBtn).toHaveClass(
-          "min-h-8",
-          "border-red-300/70",
-          "focus-visible:outline-orange-400"
-        );
-        expect(retryBtn).not.toHaveClass("focus:outline-none");
+  it("applies AA contrast, focus, 320px reflow, and >=24px target sizing across all App controls (WCAG 1.4.3, 1.4.10, 1.4.11, 2.4.7, 2.5.8)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.listGames)
+      .mockRejectedValueOnce(new Error("API offline"))
+      .mockResolvedValueOnce([SEEDED_GAME]);
 
-        await user.click(retryBtn);
+    render(<App />);
 
-        // Header controls: 320px reflow guards, >= 3:1 borders, visible focus outlines, >= 24px targets
-        const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
-        const downSelect = await screen.findByRole("combobox", { name: "Filter Tendencies:" });
-        const newGameBtn = await screen.findByRole("button", { name: "+ New Game" });
+    // Error alert reflow + Retry button border, focus contrast, and minimum target size
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveClass("flex-wrap");
+    const retryBtn = await screen.findByRole("button", { name: "Retry" });
+    expect(retryBtn).toHaveClass(
+      "min-h-8",
+      "border-red-300/70",
+      "focus-visible:outline-orange-400"
+    );
+    expect(retryBtn).not.toHaveClass("focus:outline-none");
 
-        expect(gameSelect).toHaveClass(
-          "min-h-9",
-          "w-full",
-          "min-w-0",
-          "max-w-full",
-          "border-slate-500",
-          "focus-visible:outline-orange-400"
-        );
-        expect(gameSelect.parentElement).toHaveClass("min-w-0", "max-w-full");
-        expect(gameSelect).not.toHaveClass("focus:outline-none", "border-slate-700");
+    await user.click(retryBtn);
 
-        expect(downSelect).toHaveClass(
-          "min-h-9",
-          "min-w-0",
-          "max-w-full",
-          "border-slate-500",
-          "focus-visible:outline-orange-400"
-        );
-        expect(newGameBtn).toHaveClass(
-          "min-h-9",
-          "border-slate-500",
-          "focus-visible:outline-orange-400"
-        );
+    // Header controls: 320px reflow guards, >= 3:1 borders, visible focus outlines, >= 24px targets
+    const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+    const downSelect = await screen.findByRole("combobox", { name: "Filter Tendencies:" });
+    const newGameBtn = await screen.findByRole("button", { name: "+ New Game" });
 
-        // Open New Game form and verify AA contrast, borders, focus rings, and target sizes on every field
-        await user.click(newGameBtn);
-        const teamInput = await screen.findByRole("textbox", { name: "Team ID" });
-        const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
-        const gameDateInput = await screen.findByLabelText("Game Date");
-        const filmUrlInput = await screen.findByRole("textbox", {
-          name: "YouTube Film URL (optional)",
-        });
-        const createBtn = await screen.findByRole("button", { name: "Create Game" });
+    expect(gameSelect).toHaveClass(
+      "min-h-9",
+      "w-full",
+      "min-w-0",
+      "max-w-full",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(gameSelect.parentElement).toHaveClass("min-w-0", "max-w-full");
+    expect(gameSelect).not.toHaveClass("focus:outline-none", "border-slate-700");
 
-        for (const input of [teamInput, opponentInput, gameDateInput, filmUrlInput]) {
-          expect(input).toHaveClass(
-            "placeholder:text-slate-400",
-            "border-slate-500",
-            "focus-visible:outline-orange-400"
-          );
-          expect(input).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
-        }
+    expect(downSelect).toHaveClass(
+      "min-h-9",
+      "min-w-0",
+      "max-w-full",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
+    expect(newGameBtn).toHaveClass(
+      "min-h-9",
+      "border-slate-500",
+      "focus-visible:outline-orange-400"
+    );
 
-        expect(createBtn).toHaveClass(
-          "min-h-9",
-          "bg-orange-500",
-          "text-slate-950",
-          "focus-visible:outline-orange-400"
-        );
-        expect(createBtn).not.toHaveClass("text-white");
-      });
+    // Open New Game form and verify AA contrast, borders, focus rings, and target sizes on every field
+    await user.click(newGameBtn);
+    const teamInput = await screen.findByRole("textbox", { name: "Team ID" });
+    const opponentInput = await screen.findByRole("textbox", { name: "Opponent" });
+    const gameDateInput = await screen.findByLabelText("Game Date");
+    const filmUrlInput = await screen.findByRole("textbox", {
+      name: "YouTube Film URL (optional)",
+    });
+    const createBtn = await screen.findByRole("button", { name: "Create Game" });
 
-      it("persists per-game filmUrl when loading film, switching games, or creating a new game", async () => {
-        const user = userEvent.setup();
-        const secondGame: GameBreakdown = {
-          id: "67101f40a1b2c3d4e5f60002",
-          teamId: "LINCOLN-NORTH-VARSITY",
-          opponent: "Lincoln East",
-          gameDate: "2026-10-23T19:00:00Z",
-          sport: "Football",
-          filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
-          events: [],
-        };
-        vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, secondGame]);
-        vi.mocked(api.updateGameFilmUrl).mockResolvedValueOnce({
-          gameId: SEEDED_GAME.id,
-          filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
-        });
+    for (const input of [teamInput, opponentInput, gameDateInput, filmUrlInput]) {
+      expect(input).toHaveClass(
+        "placeholder:text-slate-400",
+        "border-slate-500",
+        "focus-visible:outline-orange-400"
+      );
+      expect(input).not.toHaveClass("placeholder:text-slate-500", "focus:outline-none");
+    }
 
-        render(<App />);
+    expect(createBtn).toHaveClass(
+      "min-h-9",
+      "bg-orange-500",
+      "text-slate-950",
+      "focus-visible:outline-orange-400"
+    );
+    expect(createBtn).not.toHaveClass("text-white");
+  });
 
-        // Game 1 starts with its saved filmUrl
-        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
-          "src",
-          "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0"
-        );
+  it("persists per-game filmUrl when loading film, switching games, or creating a new game", async () => {
+    const user = userEvent.setup();
+    const secondGame: GameBreakdown = {
+      id: "67101f40a1b2c3d4e5f60002",
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Lincoln East",
+      gameDate: "2026-10-23T19:00:00Z",
+      sport: "Football",
+      filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+      events: [],
+    };
+    vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, secondGame]);
+    vi.mocked(api.updateGameFilmUrl).mockResolvedValueOnce({
+      gameId: SEEDED_GAME.id,
+      filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+    });
 
-        // Update Game 1's filmUrl via Load Film
-        const filmInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
-        await user.clear(filmInput);
-        await user.type(filmInput, "vEbSw8pRlNA");
-        await user.click(await screen.findByRole("button", { name: "Load Film" }));
+    render(<App />);
 
-        await waitFor(() => {
-          expect(api.updateGameFilmUrl).toHaveBeenCalledWith(SEEDED_GAME.id, "vEbSw8pRlNA");
-        });
+    // Game 1 starts with its saved filmUrl
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/Ns6cdTzH2Rg?start=0&autoplay=0"
+    );
 
-        // Switch to Game 2 -> loads Game 2's unique filmUrl
-        const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
-        await user.selectOptions(gameSelect, secondGame.id);
-        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
-          "src",
-          "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
-        );
+    // Update Game 1's filmUrl via Load Film
+    const filmInput = await screen.findByRole("textbox", { name: "YouTube Film URL:" });
+    await user.clear(filmInput);
+    await user.type(filmInput, "vEbSw8pRlNA");
+    await user.click(await screen.findByRole("button", { name: "Load Film" }));
 
-        // Switch back to Game 1 -> shows updated saved filmUrl
-        await user.selectOptions(gameSelect, SEEDED_GAME.id);
-        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
-          "src",
-          "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
-        );
+    await waitFor(() => {
+      expect(api.updateGameFilmUrl).toHaveBeenCalledWith(SEEDED_GAME.id, "vEbSw8pRlNA");
+    });
 
-        // Create a game with an invalid film URL -> inline error; then reuse Game 2's URL -> succeeds
-        await user.click(await screen.findByRole("button", { name: "+ New Game" }));
-        await user.type(await screen.findByRole("textbox", { name: "Opponent" }), "Millard West");
-        const newFilmInput = await screen.findByRole("textbox", {
-          name: "YouTube Film URL (optional)",
-        });
-        await user.type(newFilmInput, "not-a-valid-url");
-        await user.click(await screen.findByRole("button", { name: "Create Game" }));
+    // Switch to Game 2 -> loads Game 2's unique filmUrl
+    const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+    await user.selectOptions(gameSelect, secondGame.id);
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
 
-        expect(newFilmInput).toHaveAttribute("aria-invalid", "true");
-        expect(newFilmInput).toHaveAccessibleDescription(
-          "Enter a valid YouTube URL or 11-character video ID."
-        );
-        expect(api.createGame).not.toHaveBeenCalled();
+    // Switch back to Game 1 -> shows updated saved filmUrl
+    await user.selectOptions(gameSelect, SEEDED_GAME.id);
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+    );
 
-        vi.mocked(api.createGame).mockResolvedValueOnce({
-          id: "67101f40a1b2c3d4e5f60009",
-          teamId: "LINCOLN-NORTH-VARSITY",
+    // Create a game with an invalid film URL -> inline error; then reuse Game 2's URL -> succeeds
+    await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+    await user.type(await screen.findByRole("textbox", { name: "Opponent" }), "Millard West");
+    const newFilmInput = await screen.findByRole("textbox", {
+      name: "YouTube Film URL (optional)",
+    });
+    await user.type(newFilmInput, "not-a-valid-url");
+    await user.click(await screen.findByRole("button", { name: "Create Game" }));
+
+    expect(newFilmInput).toHaveAttribute("aria-invalid", "true");
+    expect(newFilmInput).toHaveAccessibleDescription(
+      "Enter a valid YouTube URL or 11-character video ID."
+    );
+    expect(api.createGame).not.toHaveBeenCalled();
+
+    vi.mocked(api.createGame).mockResolvedValueOnce({
+      id: "67101f40a1b2c3d4e5f60009",
+      teamId: "LINCOLN-NORTH-VARSITY",
+      opponent: "Millard West",
+      gameDate: "2026-10-30T19:00:00Z",
+      sport: "Football",
+      filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
+      events: [],
+    });
+
+    await user.clear(newFilmInput);
+    await user.type(newFilmInput, "https://www.youtube.com/watch?v=XQidK23zSPU");
+    await user.click(await screen.findByRole("button", { name: "Create Game" }));
+
+    await waitFor(() => {
+      expect(api.createGame).toHaveBeenCalledWith(
+        expect.objectContaining({
           opponent: "Millard West",
-          gameDate: "2026-10-30T19:00:00Z",
-          sport: "Football",
           filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
-          events: [],
-        });
+        })
+      );
+    });
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
+    );
+  });
 
-        await user.clear(newFilmInput);
-        await user.type(newFilmInput, "https://www.youtube.com/watch?v=XQidK23zSPU");
-        await user.click(await screen.findByRole("button", { name: "Create Game" }));
+  it("filters games via the Team dropdown and creates a new team with inline duplicate validation", async () => {
+    const user = userEvent.setup();
+    const westsideGame: GameBreakdown = {
+      id: "67101f40a1b2c3d4e5f60003",
+      teamId: "OMAHA-WESTSIDE-VARSITY",
+      opponent: "Millard South",
+      gameDate: "2026-10-09T19:00:00Z",
+      sport: "Football",
+      filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+      events: [],
+    };
+    vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, westsideGame]);
+    vi.mocked(api.listTeams).mockResolvedValueOnce([
+      { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
+      { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
+    ]);
 
-        await waitFor(() => {
-          expect(api.createGame).toHaveBeenCalledWith(
-            expect.objectContaining({
-              opponent: "Millard West",
-              filmUrl: "https://www.youtube.com/watch?v=XQidK23zSPU",
-            })
-          );
-        });
-        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
-          "src",
-          "https://www.youtube-nocookie.com/embed/XQidK23zSPU?start=0&autoplay=0"
-        );
-      });
+    render(<App />);
 
-      it("filters games via the Team dropdown and creates a new team with inline duplicate validation", async () => {
-        const user = userEvent.setup();
-        const westsideGame: GameBreakdown = {
-          id: "67101f40a1b2c3d4e5f60003",
-          teamId: "OMAHA-WESTSIDE-VARSITY",
-          opponent: "Millard South",
-          gameDate: "2026-10-09T19:00:00Z",
-          sport: "Football",
-          filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
-          events: [],
-        };
-        vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, westsideGame]);
-        vi.mocked(api.listTeams).mockResolvedValueOnce([
-          { teamId: "LINCOLN-NORTH-VARSITY", name: "Lincoln North Varsity" },
-          { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
-        ]);
+    const teamSelect = await screen.findByRole("combobox", { name: "Team:" });
+    expect(teamSelect).toHaveValue("ALL");
 
-        render(<App />);
+    // Filter to OMAHA-WESTSIDE-VARSITY -> Game dropdown shows only Westside's game
+    await user.selectOptions(teamSelect, "OMAHA-WESTSIDE-VARSITY");
+    const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
+    expect(gameSelect).toHaveValue(westsideGame.id);
+    expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
+    );
 
-        const teamSelect = await screen.findByRole("combobox", { name: "Team:" });
-        expect(teamSelect).toHaveValue("ALL");
+    // Toggle + New Team form and verify duplicate team inline error
+    const newTeamToggle = await screen.findByRole("button", { name: "+ New Team" });
+    expect(newTeamToggle).toHaveAttribute("aria-expanded", "false");
+    expect(newTeamToggle).toHaveAttribute("aria-controls", "new-team-form");
+    await user.click(newTeamToggle);
 
-        // Filter to OMAHA-WESTSIDE-VARSITY -> Game dropdown shows only Westside's game
-        await user.selectOptions(teamSelect, "OMAHA-WESTSIDE-VARSITY");
-        const gameSelect = await screen.findByRole("combobox", { name: "Game:" });
-        expect(gameSelect).toHaveValue(westsideGame.id);
-        expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
-          "src",
-          "https://www.youtube-nocookie.com/embed/vEbSw8pRlNA?start=0&autoplay=0"
-        );
+    const newTeamIdInput = await screen.findByRole("textbox", { name: "New Team ID" });
+    const newTeamNameInput = await screen.findByRole("textbox", {
+      name: "Team Name (optional)",
+    });
+    await user.type(newTeamIdInput, "OMAHA-WESTSIDE-VARSITY");
+    await user.click(await screen.findByRole("button", { name: "Create Team" }));
 
-        // Toggle + New Team form and verify duplicate team inline error
-        const newTeamToggle = await screen.findByRole("button", { name: "+ New Team" });
-        expect(newTeamToggle).toHaveAttribute("aria-expanded", "false");
-        expect(newTeamToggle).toHaveAttribute("aria-controls", "new-team-form");
-        await user.click(newTeamToggle);
+    expect(newTeamIdInput).toHaveAttribute("aria-invalid", "true");
+    expect(newTeamIdInput).toHaveAccessibleDescription(
+      "Team 'OMAHA-WESTSIDE-VARSITY' already exists."
+    );
+    expect(api.createTeam).not.toHaveBeenCalled();
 
-        const newTeamIdInput = await screen.findByRole("textbox", { name: "New Team ID" });
-        const newTeamNameInput = await screen.findByRole("textbox", {
-          name: "Team Name (optional)",
-        });
-        await user.type(newTeamIdInput, "OMAHA-WESTSIDE-VARSITY");
-        await user.click(await screen.findByRole("button", { name: "Create Team" }));
+    // Create a brand-new team -> selects it, shows team empty state, and pre-fills + New Game
+    vi.mocked(api.createTeam).mockResolvedValueOnce({
+      id: "67101f40a1b2c3d4e5f60077",
+      teamId: "MILLARD-SOUTH-VARSITY",
+      name: "Millard South Varsity",
+    });
 
-        expect(newTeamIdInput).toHaveAttribute("aria-invalid", "true");
-        expect(newTeamIdInput).toHaveAccessibleDescription(
-          "Team 'OMAHA-WESTSIDE-VARSITY' already exists."
-        );
-        expect(api.createTeam).not.toHaveBeenCalled();
+    await user.clear(newTeamIdInput);
+    await user.type(newTeamIdInput, "MILLARD-SOUTH-VARSITY");
+    await user.type(newTeamNameInput, "Millard South Varsity");
+    await user.click(await screen.findByRole("button", { name: "Create Team" }));
 
-        // Create a brand-new team -> selects it, shows team empty state, and pre-fills + New Game
-        vi.mocked(api.createTeam).mockResolvedValueOnce({
-          id: "67101f40a1b2c3d4e5f60077",
-          teamId: "MILLARD-SOUTH-VARSITY",
-          name: "Millard South Varsity",
-        });
-
-        await user.clear(newTeamIdInput);
-        await user.type(newTeamIdInput, "MILLARD-SOUTH-VARSITY");
-        await user.type(newTeamNameInput, "Millard South Varsity");
-        await user.click(await screen.findByRole("button", { name: "Create Team" }));
-
-        await waitFor(() => {
-          expect(api.createTeam).toHaveBeenCalledWith({
-            teamId: "MILLARD-SOUTH-VARSITY",
-            name: "Millard South Varsity",
-          });
-        });
-
-        expect(await screen.findByRole("combobox", { name: "Team:" })).toHaveValue(
-          "MILLARD-SOUTH-VARSITY"
-        );
-        expect(await screen.findByText("No games found for MILLARD-SOUTH-VARSITY")).toBeInTheDocument();
-
-        await user.click(await screen.findByRole("button", { name: "+ New Game" }));
-        expect(await screen.findByRole("textbox", { name: "Team ID" })).toHaveValue(
-          "MILLARD-SOUTH-VARSITY"
-        );
+    await waitFor(() => {
+      expect(api.createTeam).toHaveBeenCalledWith({
+        teamId: "MILLARD-SOUTH-VARSITY",
+        name: "Millard South Varsity",
       });
     });
+
+    expect(await screen.findByRole("combobox", { name: "Team:" })).toHaveValue(
+      "MILLARD-SOUTH-VARSITY"
+    );
+    expect(await screen.findByText("No games found for MILLARD-SOUTH-VARSITY")).toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: "+ New Game" }));
+    expect(await screen.findByRole("textbox", { name: "Team ID" })).toHaveValue(
+      "MILLARD-SOUTH-VARSITY"
+    );
+  });
+});
