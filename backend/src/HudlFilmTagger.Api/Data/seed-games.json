@@ -1,9 +1,13 @@
 [
   {
-    "_id": { "$oid": "67101f40a1b2c3d4e5f60001" },
+    "_id": {
+      "$oid": "67101f40a1b2c3d4e5f60001"
+    },
     "teamId": "LINCOLN-NORTH-VARSITY",
     "opponent": "Omaha Westside",
-    "gameDate": { "$date": "2026-10-16T19:00:00Z" },
+    "gameDate": {
+      "$date": "2026-10-16T19:00:00Z"
+    },
     "sport": "Football",
     "filmUrl": "https://www.youtube.com/watch?v=Ns6cdTzH2Rg",
     "events": [
@@ -146,10 +150,14 @@
     ]
   },
   {
-    "_id": { "$oid": "67101f40a1b2c3d4e5f60002" },
+    "_id": {
+      "$oid": "67101f40a1b2c3d4e5f60002"
+    },
     "teamId": "LINCOLN-NORTH-VARSITY",
     "opponent": "Lincoln East",
-    "gameDate": { "$date": "2026-10-23T19:00:00Z" },
+    "gameDate": {
+      "$date": "2026-10-23T19:00:00Z"
+    },
     "sport": "Football",
     "filmUrl": "https://www.youtube.com/watch?v=XQidK23zSPU",
     "events": [
@@ -273,10 +281,14 @@
     ]
   },
   {
-    "_id": { "$oid": "67101f40a1b2c3d4e5f60003" },
+    "_id": {
+      "$oid": "67101f40a1b2c3d4e5f60003"
+    },
     "teamId": "OMAHA-WESTSIDE-VARSITY",
     "opponent": "Millard South",
-    "gameDate": { "$date": "2026-10-09T19:00:00Z" },
+    "gameDate": {
+      "$date": "2026-10-09T19:00:00Z"
+    },
     "sport": "Football",
     "filmUrl": "https://www.youtube.com/watch?v=vEbSw8pRlNA",
     "events": [
@@ -402,12 +414,16 @@
     ]
   },
   {
-    "_id": { "$oid": "67101f40a1b2c3d4e5f60004" },
+    "_id": {
+      "$oid": "67101f40a1b2c3d4e5f60004"
+    },
     "teamId": "OMAHA-WESTSIDE-VARSITY",
     "opponent": "Bellevue West",
-    "gameDate": { "$date": "2026-10-30T19:00:00Z" },
+    "gameDate": {
+      "$date": "2026-10-30T19:00:00Z"
+    },
     "sport": "Football",
-    "filmUrl": "https://www.youtube.com/watch?v=uG-Osk2lcaE",
+    "filmUrl": "https://www.youtube.com/watch?v=0mIcH0oR--4",
     "events": [
       {
         "eventId": "ow-bw-1",
@@ -513,12 +529,16 @@
     ]
   },
   {
-    "_id": { "$oid": "67101f40a1b2c3d4e5f60005" },
+    "_id": {
+      "$oid": "67101f40a1b2c3d4e5f60005"
+    },
     "teamId": "CREIGHTON-PREP-VARSITY",
     "opponent": "Papillion-La Vista South",
-    "gameDate": { "$date": "2026-10-02T19:00:00Z" },
+    "gameDate": {
+      "$date": "2026-10-02T19:00:00Z"
+    },
     "sport": "Football",
-    "filmUrl": "https://www.youtube.com/watch?v=99mhTuVb7Pw",
+    "filmUrl": "https://www.youtube.com/watch?v=FqB1PUYeCQk",
     "events": [
       {
         "eventId": "cp-ps-1",

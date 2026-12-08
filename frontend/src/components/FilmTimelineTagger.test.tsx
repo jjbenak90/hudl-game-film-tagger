@@ -132,10 +132,12 @@ describe("FilmTimelineTagger", () => {
       await user.type(urlInput, candidate);
       await user.click(loadButton);
 
-      expect(await screen.findByTitle("YouTube game film player")).toHaveAttribute(
+      const player = await screen.findByTitle("YouTube game film player");
+      expect(player).toHaveAttribute(
         "src",
         "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=0&autoplay=0"
       );
+      expect(player).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
       expect(urlInput).toHaveAttribute("aria-invalid", "false");
       expect(urlInput).toHaveClass("border-slate-500");
     }

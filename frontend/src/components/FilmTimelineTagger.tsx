@@ -220,6 +220,7 @@ export const FilmTimelineTagger: React.FC<Props> = ({
             className="aspect-video w-full"
             src={`https://www.youtube-nocookie.com/embed/${videoId}?start=${seekSeconds}&autoplay=${seekSeconds > 0 ? 1 : 0}`}
             title="YouTube game film player"
+            referrerPolicy="strict-origin-when-cross-origin"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />
