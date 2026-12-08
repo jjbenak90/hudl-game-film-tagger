@@ -201,4 +201,62 @@ test.describe("Game management & multi-game switching", () => {
       page.getByText(/MILLARD-SOUTH-VARSITY vs\. Elkhorn South.*Live MongoDB API/)
     ).toBeVisible();
   });
+
+  test("confirms and cascade-deletes a selected team and its games across reload", async ({
+    page,
+  }) => {
+    const initialGames = [
+      ...createDefaultSeededGames(),
+      {
+        id: "67101f40a1b2c3d4e5f60002",
+        teamId: "OMAHA-WESTSIDE-VARSITY",
+        opponent: "Millard South",
+        gameDate: "2026-10-09T19:00:00Z",
+        sport: "Football",
+        filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+        events: [],
+      },
+    ];
+
+    await setupStatefulMockApi(page, {
+      initialGames,
+      initialTeams: [
+        { teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" },
+        { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
+      ],
+    });
+    await page.goto("/");
+
+    const teamSelect = page.getByRole("combobox", { name: "Team:" });
+    await expect(page.getByRole("button", { name: /Delete Team/i })).not.toBeVisible();
+
+    await teamSelect.selectOption("OMAHA-WESTSIDE-VARSITY");
+    const deleteTeamBtn = page.getByRole("button", {
+      name: "Delete Team OMAHA-WESTSIDE-VARSITY",
+    });
+    await deleteTeamBtn.click();
+
+    const confirmRegion = page.getByRole("region", { name: "Confirm team deletion" });
+    await expect(confirmRegion).toContainText(
+      "Delete team OMAHA-WESTSIDE-VARSITY and its 1 game? This cannot be undone."
+    );
+
+    // Cancel preserves team & games
+    await page.getByRole("button", { name: "Keep Team" }).click();
+    await expect(confirmRegion).not.toBeVisible();
+    await expect(teamSelect).toHaveValue("OMAHA-WESTSIDE-VARSITY");
+
+    // Confirm removes team & games and persists across reload
+    await deleteTeamBtn.click();
+    await page.getByRole("button", { name: "Confirm Delete" }).click();
+
+    await expect(teamSelect).toHaveValue("ALL");
+    await expect(teamSelect.locator("option[value='OMAHA-WESTSIDE-VARSITY']")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Logged Play Timeline (4)" })).toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole("combobox", { name: "Team:" }).locator("option[value='OMAHA-WESTSIDE-VARSITY']")
+    ).toHaveCount(0);
+  });
 });

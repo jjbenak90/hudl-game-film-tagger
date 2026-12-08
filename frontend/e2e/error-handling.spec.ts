@@ -94,4 +94,26 @@ test.describe("API error handling and recovery", () => {
     await expect(page.getByRole("alert")).not.toBeVisible();
     await expect(page.getByRole("cell", { name: "16.00" })).toBeVisible();
   });
+
+  test("shows alert on DELETE /api/teams 500 failure without removing team and succeeds on retry", async ({
+    page,
+  }) => {
+    await setupStatefulMockApi(page, { failNextDeleteTeam: 1 });
+    await page.goto("/");
+
+    const teamSelect = page.getByRole("combobox", { name: "Team:" });
+    await teamSelect.selectOption("LINCOLN-NORTH-STAR-VARSITY");
+    await page
+      .getByRole("button", { name: "Delete Team LINCOLN-NORTH-STAR-VARSITY" })
+      .click();
+    await page.getByRole("button", { name: "Confirm Delete" }).click();
+
+    await expect(page.getByRole("alert")).toContainText("Could not delete team");
+    await expect(teamSelect).toHaveValue("LINCOLN-NORTH-STAR-VARSITY");
+
+    // Retry succeeds -> transitions to empty-database state
+    await page.getByRole("button", { name: "Confirm Delete" }).click();
+    await expect(page.getByRole("alert")).not.toBeVisible();
+    await expect(page.getByText("No games found in MongoDB")).toBeVisible();
+  });
 });

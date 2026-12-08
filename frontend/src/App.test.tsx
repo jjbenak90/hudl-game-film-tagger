@@ -14,6 +14,7 @@ vi.mock("./api/filmTaggerApi", async (importOriginal) => {
     createGame: vi.fn(),
     listTeams: vi.fn(),
     createTeam: vi.fn(),
+    deleteTeam: vi.fn(),
     updateGameFilmUrl: vi.fn(),
     appendPlayEvent: vi.fn(),
     deletePlayEvent: vi.fn(),
@@ -553,5 +554,76 @@ describe("App (live API integration)", () => {
     expect(await screen.findByRole("textbox", { name: "Team ID" })).toHaveValue(
       "MILLARD-SOUTH-VARSITY"
     );
+  });
+
+  it("confirms and cascade-deletes a selected team and its games, and surfaces delete errors", async () => {
+    const user = userEvent.setup();
+    const westsideGame: GameBreakdown = {
+      id: "67101f40a1b2c3d4e5f60003",
+      teamId: "OMAHA-WESTSIDE-VARSITY",
+      opponent: "Millard South",
+      gameDate: "2026-10-09T19:00:00Z",
+      sport: "Football",
+      filmUrl: "https://www.youtube.com/watch?v=vEbSw8pRlNA",
+      events: [],
+    };
+    vi.mocked(api.listGames).mockResolvedValueOnce([SEEDED_GAME, westsideGame]);
+    vi.mocked(api.listTeams).mockResolvedValueOnce([
+      { teamId: "LINCOLN-NORTH-STAR-VARSITY", name: "Lincoln North Star Varsity" },
+      { teamId: "OMAHA-WESTSIDE-VARSITY", name: "Omaha Westside Varsity" },
+    ]);
+
+    render(<App />);
+
+    const teamSelect = await screen.findByRole("combobox", { name: "Team:" });
+    expect(screen.queryByRole("button", { name: /Delete Team/i })).not.toBeInTheDocument();
+
+    // Select a specific team -> Delete Team button appears
+    await user.selectOptions(teamSelect, "OMAHA-WESTSIDE-VARSITY");
+    const deleteTeamBtn = await screen.findByRole("button", {
+      name: "Delete Team OMAHA-WESTSIDE-VARSITY",
+    });
+    expect(deleteTeamBtn).toHaveAttribute("aria-expanded", "false");
+    expect(deleteTeamBtn).toHaveAttribute("aria-controls", "delete-team-confirm");
+
+    // Open inline confirmation and cancel via Keep Team
+    await user.click(deleteTeamBtn);
+    const confirmRegion = await screen.findByRole("region", {
+      name: "Confirm team deletion",
+    });
+    expect(confirmRegion).toHaveTextContent(
+      /Delete team OMAHA-WESTSIDE-VARSITY and its 1 game\? This cannot be undone\./
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Keep Team" }));
+    expect(
+      screen.queryByRole("region", { name: "Confirm team deletion" })
+    ).not.toBeInTheDocument();
+    expect(api.deleteTeam).not.toHaveBeenCalled();
+
+    // Failed delete surfaces error alert without removing team
+    vi.mocked(api.deleteTeam).mockRejectedValueOnce(new Error("API 500"));
+    await user.click(deleteTeamBtn);
+    await user.click(await screen.findByRole("button", { name: "Confirm Delete" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not delete team: API 500"
+    );
+    expect(teamSelect).toHaveValue("OMAHA-WESTSIDE-VARSITY");
+
+    // Successful delete removes team & its games and resets to All Teams
+    vi.mocked(api.deleteTeam).mockResolvedValueOnce(undefined);
+    await user.click(await screen.findByRole("button", { name: "Confirm Delete" }));
+
+    await waitFor(() => {
+      expect(api.deleteTeam).toHaveBeenCalledWith("OMAHA-WESTSIDE-VARSITY");
+    });
+    expect(await screen.findByRole("combobox", { name: "Team:" })).toHaveValue("ALL");
+    expect(
+      screen.queryByRole("option", { name: /OMAHA-WESTSIDE-VARSITY/ })
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Logged Play Timeline (2)" })
+    ).toBeInTheDocument();
   });
 });

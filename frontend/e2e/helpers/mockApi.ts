@@ -36,6 +36,7 @@ export interface MockApiOptions {
   failGetGames?: boolean;
   failNextCreateGame?: number;
   failNextCreateTeam?: number;
+  failNextDeleteTeam?: number;
   failNextUpdateFilm?: number;
   failNextPostEvent?: number;
   failNextDeleteEvent?: number;
@@ -227,6 +228,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     failGetGames: boolean;
     failNextCreateGame: number;
     failNextCreateTeam: number;
+    failNextDeleteTeam: number;
     failNextUpdateFilm: number;
     failNextPostEvent: number;
     failNextDeleteEvent: number;
@@ -242,6 +244,7 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     failGetGames: options.failGetGames ?? false,
     failNextCreateGame: options.failNextCreateGame ?? 0,
     failNextCreateTeam: options.failNextCreateTeam ?? 0,
+    failNextDeleteTeam: options.failNextDeleteTeam ?? 0,
     failNextUpdateFilm: options.failNextUpdateFilm ?? 0,
     failNextPostEvent: options.failNextPostEvent ?? 0,
     failNextDeleteEvent: options.failNextDeleteEvent ?? 0,
@@ -309,6 +312,30 @@ export async function setupStatefulMockApi(page: Page, options: MockApiOptions =
     }
 
     await route.continue();
+  });
+
+  await page.route("**/api/teams/*", async (route) => {
+    if (route.request().method() !== "DELETE") {
+      await route.continue();
+      return;
+    }
+
+    if (state.failNextDeleteTeam > 0) {
+      state.failNextDeleteTeam -= 1;
+      await route.fulfill({ status: 500, body: "Delete team failed" });
+      return;
+    }
+
+    const match = route.request().url().match(/\/api\/teams\/([^/?]+)$/);
+    const teamId = match ? decodeURIComponent(match[1]) : "";
+    const lower = teamId.toLowerCase();
+    const teamsBefore = state.teams.length;
+    const gamesBefore = state.games.length;
+    state.teams = state.teams.filter((t) => t.teamId.toLowerCase() !== lower);
+    state.games = state.games.filter((g) => g.teamId.toLowerCase() !== lower);
+
+    const deleted = state.teams.length < teamsBefore || state.games.length < gamesBefore;
+    await route.fulfill({ status: deleted ? 204 : 404, body: "" });
   });
 
   await page.route("**/api/games", async (route) => {

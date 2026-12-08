@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using HudlFilmTagger.Api.Domain;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace HudlFilmTagger.Api.Infrastructure;
@@ -53,5 +55,25 @@ public sealed class TeamRepository(
         {
             return false;
         }
+    }
+
+    public async Task<(bool Deleted, long DeletedGamesCount)> DeleteTeamAsync(
+        string teamId,
+        CancellationToken ct = default)
+    {
+        var trimmed = teamId.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return (false, 0);
+        }
+
+        var pattern = new BsonRegularExpression($"^{Regex.Escape(trimmed)}$", "i");
+        var teamFilter = Builders<Team>.Filter.Regex(t => t.TeamId, pattern);
+        var gameFilter = Builders<GameBreakdown>.Filter.Regex(g => g.TeamId, pattern);
+
+        var teamResult = await teams.DeleteManyAsync(teamFilter, ct);
+        var gamesResult = await games.DeleteManyAsync(gameFilter, ct);
+
+        return (teamResult.DeletedCount > 0 || gamesResult.DeletedCount > 0, gamesResult.DeletedCount);
     }
 }

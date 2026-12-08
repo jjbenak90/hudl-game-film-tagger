@@ -120,6 +120,20 @@ export function createTeam(payload: CreateTeamRequest): Promise<Team> {
   });
 }
 
+export async function deleteTeam(teamId: string): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/teams/${encodeURIComponent(teamId)}`,
+    { method: "DELETE" }
+  );
+
+  if (!response.ok && response.status !== 404) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `API ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`
+    );
+  }
+}
+
 export function getTeamTendencies(
   teamId: string,
   down?: number,

@@ -150,6 +150,15 @@ app.MapPost("/api/teams", async (CreateTeamRequest request, TeamRepository repo,
     return Results.Created($"/api/teams/{Uri.EscapeDataString(team.TeamId)}", team);
 });
 
+app.MapDelete("/api/teams/{teamId}", async (
+    string teamId,
+    TeamRepository repo,
+    CancellationToken ct) =>
+{
+    var (deleted, _) = await repo.DeleteTeamAsync(teamId, ct);
+    return deleted ? Results.NoContent() : Results.NotFound();
+});
+
 app.MapGet("/api/teams/{teamId}/tendencies", async (
     string teamId,
     int? down,

@@ -5,6 +5,7 @@ import {
   createGame,
   createTeam,
   deletePlayEvent,
+  deleteTeam,
   getTeamTendencies,
   listGames,
   listTeams,
@@ -206,6 +207,28 @@ describe("filmTaggerApi", () => {
           name: "Millard South Varsity",
         }),
       })
+    );
+  });
+
+  it("deleteTeam accepts 204 and 404 and throws on server error", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response("delete blocked", { status: 500, statusText: "Internal Server Error" })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(deleteTeam("TEAM A/1")).resolves.toBeUndefined();
+    await expect(deleteTeam("TEAM A/1")).resolves.toBeUndefined();
+    await expect(deleteTeam("TEAM A/1")).rejects.toThrow(
+      "API 500 Internal Server Error: delete blocked"
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${API_BASE_URL}/api/teams/TEAM%20A%2F1`,
+      { method: "DELETE" }
     );
   });
 

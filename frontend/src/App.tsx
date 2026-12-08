@@ -5,6 +5,7 @@ import {
   createGame,
   createTeam,
   deletePlayEvent,
+  deleteTeam,
   getTeamTendencies,
   listGames,
   listTeams,
@@ -53,6 +54,9 @@ export function App() {
   const [addTeamName, setAddTeamName] = useState("");
   const [addTeamError, setAddTeamError] = useState<string | null>(null);
   const [isCreatingTeam, setIsCreatingTeam] = useState(false);
+
+  const [showDeleteTeamConfirm, setShowDeleteTeamConfirm] = useState(false);
+  const [isDeletingTeam, setIsDeletingTeam] = useState(false);
 
   const [showNewGameForm, setShowNewGameForm] = useState(false);
   const [newTeamId, setNewTeamId] = useState("LINCOLN-NORTH-STAR-VARSITY");
@@ -176,6 +180,7 @@ export function App() {
 
   const handleTeamChange = (nextTeamId: string) => {
     setSelectedTeamId(nextTeamId);
+    setShowDeleteTeamConfirm(false);
     if (nextTeamId === "ALL") {
       setSelectedGameId((prev) =>
         prev && games.some((g) => g.id === prev) ? prev : (games[0]?.id ?? "")
@@ -184,6 +189,35 @@ export function App() {
       setNewTeamId(nextTeamId);
       const firstTeamGame = games.find((g) => g.teamId === nextTeamId);
       setSelectedGameId(firstTeamGame?.id ?? "");
+    }
+  };
+
+  const handleDeleteTeam = async () => {
+    if (selectedTeamId === "ALL") return;
+
+    const targetTeamId = selectedTeamId;
+    setIsDeletingTeam(true);
+    setErrorMessage(null);
+    try {
+      await deleteTeam(targetTeamId);
+      const remainingGames = games.filter(
+        (g) => g.teamId.toLowerCase() !== targetTeamId.toLowerCase()
+      );
+      setGames(remainingGames);
+      setTeams((prev) =>
+        prev.filter((t) => t.teamId.toLowerCase() !== targetTeamId.toLowerCase())
+      );
+      setSelectedTeamId("ALL");
+      setSelectedGameId(remainingGames[0]?.id ?? "");
+      if (remainingGames.length === 0) {
+        setTendencies([]);
+      }
+      setShowDeleteTeamConfirm(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to delete team";
+      setErrorMessage(`Could not delete team: ${msg}`);
+    } finally {
+      setIsDeletingTeam(false);
     }
   };
 
@@ -436,12 +470,30 @@ export function App() {
             onClick={() => {
               setShowNewTeamForm((prev) => !prev);
               setShowNewGameForm(false);
+              setShowDeleteTeamConfirm(false);
               setAddTeamError(null);
             }}
             className={`min-h-9 rounded-lg border border-slate-500 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
           >
             {showNewTeamForm ? "Cancel Team" : "+ New Team"}
           </button>
+
+          {selectedTeamId !== "ALL" && (
+            <button
+              type="button"
+              aria-label={`Delete Team ${selectedTeamId}`}
+              aria-expanded={showDeleteTeamConfirm}
+              aria-controls="delete-team-confirm"
+              onClick={() => {
+                setShowDeleteTeamConfirm((prev) => !prev);
+                setShowNewTeamForm(false);
+                setShowNewGameForm(false);
+              }}
+              className={`min-h-9 rounded-lg border border-red-400/70 bg-red-950/60 px-3 py-1.5 text-sm font-medium text-red-100 transition hover:bg-red-900/70 ${focusRingClass}`}
+            >
+              Delete Team
+            </button>
+          )}
 
           <button
             type="button"
@@ -456,6 +508,7 @@ export function App() {
                 return next;
               });
               setShowNewTeamForm(false);
+              setShowDeleteTeamConfirm(false);
               setNewFilmUrlError(null);
             }}
             className={`min-h-9 rounded-lg border border-slate-500 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:border-orange-400 hover:bg-slate-700 ${focusRingClass}`}
@@ -479,6 +532,41 @@ export function App() {
             >
               Retry
             </button>
+          </div>
+        )}
+
+        {showDeleteTeamConfirm && selectedTeamId !== "ALL" && (
+          <div
+            id="delete-team-confirm"
+            role="region"
+            aria-label="Confirm team deletion"
+            className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-500/50 bg-red-950/70 p-4 text-sm text-red-100"
+          >
+            <p>
+              Delete team <strong className="font-semibold text-white">{selectedTeamId}</strong>
+              {visibleGames.length > 0
+                ? ` and its ${visibleGames.length} ${visibleGames.length === 1 ? "game" : "games"}`
+                : ""}
+              ? This cannot be undone.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isDeletingTeam}
+                onClick={handleDeleteTeam}
+                className={`min-h-9 rounded-lg bg-red-700 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
+              >
+                {isDeletingTeam ? "Deleting..." : "Confirm Delete"}
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingTeam}
+                onClick={() => setShowDeleteTeamConfirm(false)}
+                className={`min-h-9 rounded-lg border border-slate-500 bg-slate-800 px-3.5 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRingClass}`}
+              >
+                Keep Team
+              </button>
+            </div>
           </div>
         )}
 

@@ -275,6 +275,65 @@ public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
         Assert.Equal("Millard South Varsity", teams.Single(t => t.TeamId == "MILLARD-SOUTH-VARSITY").Name);
     }
 
+    [Fact]
+    public async Task DeleteTeamEndpoint_CascadeDeletesTeamAndGames_AndReturns404WhenMissing()
+    {
+        var createTeam = await _client.PostAsJsonAsync(
+            "/api/teams",
+            new CreateTeamRequest("DELETE-ME-VARSITY", "Delete Me Varsity"));
+        Assert.Equal(HttpStatusCode.Created, createTeam.StatusCode);
+
+        var game1 = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "DELETE-ME-VARSITY",
+            Opponent = "Opponent A",
+            GameDate = new DateTime(2026, 10, 10, 19, 0, 0, DateTimeKind.Utc)
+        });
+        Assert.Equal(HttpStatusCode.Created, game1.StatusCode);
+
+        var game2 = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "DELETE-ME-VARSITY",
+            Opponent = "Opponent B",
+            GameDate = new DateTime(2026, 10, 17, 19, 0, 0, DateTimeKind.Utc)
+        });
+        Assert.Equal(HttpStatusCode.Created, game2.StatusCode);
+
+        var keptGame = await _client.PostAsJsonAsync("/api/games", new GameBreakdown
+        {
+            TeamId = "KEEP-ME-VARSITY",
+            Opponent = "Opponent C",
+            GameDate = new DateTime(2026, 10, 24, 19, 0, 0, DateTimeKind.Utc)
+        });
+        Assert.Equal(HttpStatusCode.Created, keptGame.StatusCode);
+
+        // Cascade delete removes both the team record and all its games
+        var deleteResponse = await _client.DeleteAsync("/api/teams/DELETE-ME-VARSITY");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+
+        var deletedTeamGames = await _client.GetFromJsonAsync<List<GameBreakdown>>(
+            "/api/games?teamId=DELETE-ME-VARSITY");
+        Assert.NotNull(deletedTeamGames);
+        Assert.Empty(deletedTeamGames);
+
+        var remainingTeams = await _client.GetFromJsonAsync<List<Team>>("/api/teams");
+        Assert.NotNull(remainingTeams);
+        var keptTeam = Assert.Single(remainingTeams);
+        Assert.Equal("KEEP-ME-VARSITY", keptTeam.TeamId);
+
+        // Deleting a team that only exists via game documents also cascade-deletes cleanly
+        var deleteGameOnlyTeam = await _client.DeleteAsync("/api/teams/keep-me-varsity");
+        Assert.Equal(HttpStatusCode.NoContent, deleteGameOnlyTeam.StatusCode);
+
+        var allGamesAfter = await _client.GetFromJsonAsync<List<GameBreakdown>>("/api/games");
+        Assert.NotNull(allGamesAfter);
+        Assert.Empty(allGamesAfter);
+
+        // Deleting a missing team returns 404 Not Found
+        var missingDelete = await _client.DeleteAsync("/api/teams/DOES-NOT-EXIST");
+        Assert.Equal(HttpStatusCode.NotFound, missingDelete.StatusCode);
+    }
+
     private sealed record HealthResponse(string Status);
     private sealed record UpdateFilmUrlResponse(string GameId, string? FilmUrl);
 }
