@@ -10,6 +10,21 @@ A full-stack sports game-film breakdown and opponent tendency analytics web appl
 
 ---
 
+## Alignment with Hudl Senior Software Engineer Role
+
+Built to directly demonstrate the stack, engineering practices, and sports-film domain highlighted in [Hudl's Senior Software Engineer posting](https://job-boards.greenhouse.io/hudl/jobs/8162463):
+
+| Role Focus | How This Repository Demonstrates It | Key Code & Tests |
+|---|---|---|
+| **C# / .NET Backend** | Minimal .NET 10 Web API with DI, strict input/URL validation, `ObjectId` guards, CORS, and `/health` readiness checks. | [`Program.cs`](backend/src/HudlFilmTagger.Api/Program.cs), [`YouTubeUrlValidator.cs`](backend/src/HudlFilmTagger.Api/domain/YouTubeUrlValidator.cs), [`GameBreakdownRepository.cs`](backend/src/HudlFilmTagger.Api/Infrastructure/GameBreakdownRepository.cs) |
+| **MongoDB at Scale & ACID Transactions** | Embedded `PlayEvent` arrays with atomic `$push`/`$pull`, polymorphic `customTags` subdocuments, startup B-tree indexes (`ix_team_date_playtype`, `ux_teams_teamId`), server-side `$match → $unwind → $addFields ($switch) → $group` tendency aggregation, and a **multi-document ACID replica-set transaction** for cascade team deletion. | [`GameBreakdown.cs`](backend/src/HudlFilmTagger.Api/domain/GameBreakdown.cs), [`MongoIndexInitializer.cs`](backend/src/HudlFilmTagger.Api/Infrastructure/MongoIndexInitializer.cs), [`TeamRepository.cs`](backend/src/HudlFilmTagger.Api/Infrastructure/TeamRepository.cs), [`GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) |
+| **TypeScript & React Frontend** | Strict TypeScript 6 + React 19 UI with `AbortController` async flows, typed REST client, fast keyboard-first play tagging (`R`/`P`/`A` & `Alt+Shift+R/P/A`), dynamic polymorphic tag builder, and mobile-ready responsive reflow (`320px`–`1280px`) with WCAG 2.2 Level AA conformance. | [`App.tsx`](frontend/src/App.tsx), [`FilmTimelineTagger.tsx`](frontend/src/components/FilmTimelineTagger.tsx), [`filmTaggerApi.ts`](frontend/src/api/filmTaggerApi.ts), [`youtube.ts`](frontend/src/utils/youtube.ts) |
+| **Agentic AI Engineering (SDLC)** | Agent-first engineering workflow governed by repository-level guardrails covering architecture rules, atomic Conventional Commits, explicit commit/push gates, and mandatory multi-layer test coverage on every code change. | [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md) |
+| **Cloud-Ready Containers & CI/CD Quality Gate** | Reproducible 3-container Docker Compose stack (non-root multi-stage `.NET 10` & `Node 22 + Nginx` builds, MongoDB `rs0` replica-set auto-init, Extended JSON seeding) verified by **84 automated tests** across Testcontainers, Vitest, `axe-core`, and Playwright Chromium E2E. | [`docker-compose.yml`](docker-compose.yml), [`backend/.../Dockerfile`](backend/src/HudlFilmTagger.Api/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile), [`GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs), [`frontend/e2e/`](frontend/e2e/) |
+| **American Football Film & Video Breakdown** | Nebraska HS football scouting dataset (Lincoln North Star, Omaha Westside, Creighton Prep), Hudl-style Down & Distance buckets (`1st & 10`, `Short`, `Medium`, `Long`), explosive (`15+` yds) & negative-yardage plays, overtime (`Q5`), and privacy-enhanced `youtube-nocookie.com` embeds with iOS `playsinline=1` and one-click **Jump to Xs** seeking & video focus. | [`seed-games.json`](backend/src/HudlFilmTagger.Api/Data/seed-games.json), [`seed-mongo.js`](backend/src/HudlFilmTagger.Api/Data/seed-mongo.js), [`FilmTimelineTagger.tsx`](frontend/src/components/FilmTimelineTagger.tsx) |
+
+---
+
 ## Key Features & Workflows
 
 - **Team & Game Breakdown Management**: Filter games by team via the **Team:** dropdown, add persisted teams (`+ New Team`, backed by MongoDB `film_tagger.teams` with unique `teamId` index `ux_teams_teamId`), create games (`+ New Game`) with optional validated film URLs, delete individual games (`Delete Game`) or cascade-delete teams and their games (`Delete Team`) via inline confirmation banners, switch across teams/games via header selectors, and handle empty-database or empty-team onboarding cleanly.
