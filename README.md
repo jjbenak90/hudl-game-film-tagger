@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Under Construction:** This application is still under active development. Features, API contracts, and data schemas may change.
 
-A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **83 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
+A full-stack sports game-film breakdown and opponent tendency analytics web application built with **.NET 10**, **MongoDB 7**, **React 19**, **TypeScript 6**, **Vite 8**, and **Tailwind CSS v4**, featuring **WCAG 2.2 Level AA** conformance and **84 automated tests** (xUnit + Testcontainers, Vitest + Testing Library + `axe-core`, and Playwright E2E).
 
 > [!NOTE]
 > This application was created with the help of AI.
@@ -37,7 +37,7 @@ This starts three containers in dependency order with health checks:
 
 | Service | Container | URL / Port | Role |
 |---|---|---|---|
-| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 (`film_tagger.games` & `film_tagger.teams`), auto-seeded on first boot via `seed-mongo.js` + `seed-games.json` |
+| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 single-node replica set (`rs0`, `film_tagger.games` & `film_tagger.teams`), auto-seeded on first boot via `seed-mongo.js` + `seed-games.json` |
 | `api` | `hudl-film-api` | `http://localhost:8080` | .NET 10 minimal Web API (`/health` pings MongoDB; creates `ix_team_date_playtype` and `ux_teams_teamId` indexes on startup) |
 | `web` | `hudl-film-ui` | `http://localhost:5173` | Nginx serving the production React + Tailwind bundle wired to `http://localhost:8080` |
 
@@ -100,7 +100,7 @@ For the fastest edit-refresh loop while using real MongoDB persistence:
    ```powershell
    docker compose up -d mongodb
    ```
-2. Run the .NET 10 API locally with hot reload on port `8080` (connects to `mongodb://localhost:27017` via `appsettings.json`):
+2. Run the .NET 10 API locally with hot reload on port `8080` (connects to `mongodb://localhost:27017/?directConnection=true` via `appsettings.json`):
    ```powershell
    dotnet watch --project backend/src/HudlFilmTagger.Api run --urls http://localhost:8080
    ```
@@ -140,15 +140,15 @@ For the fastest edit-refresh loop while using real MongoDB persistence:
 | `DELETE` | `/api/games/{gameId}/events/{eventId}` | Removes a play event from a game (`204 No Content` or `404 Not Found`) |
 | `GET` | `/api/teams` | Lists persisted teams merged with any `teamId` present on games, sorted alphabetically |
 | `POST` | `/api/teams` | Creates a persisted team in `film_tagger.teams` (`201 Created`, `400 Bad Request` on blank `teamId`, or `409 Conflict` on duplicate) |
-| `DELETE` | `/api/teams/{teamId}` | Cascade-deletes a team and all of its games (`204 No Content` or `404 Not Found`) |
+| `DELETE` | `/api/teams/{teamId}` | Cascade-deletes a team and all of its games inside a MongoDB multi-document ACID transaction (`204 No Content` or `404 Not Found`) |
 | `GET` | `/api/teams/{teamId}/tendencies?down={1-4}` | Runs MongoDB aggregation pipeline grouped by `(formation, playType, down, distanceBucket)`, sorted by `playCount` descending |
 
 ---
 
-## Test Suite Inventory (83 Automated Tests)
+## Test Suite Inventory (84 Automated Tests)
 
-### 1. Backend Integration Tests — **13 tests** (xUnit + `Testcontainers.MongoDb` + `WebApplicationFactory`)
-Requires Docker running (spins up an ephemeral `mongo:7.0` container automatically; never touches your local `hudl-film-mongo` database).
+### 1. Backend Integration Tests — **14 tests** (xUnit + `Testcontainers.MongoDb` + `WebApplicationFactory`)
+Requires Docker running (spins up an ephemeral `mongo:7.0` replica-set container automatically; never touches your local `hudl-film-mongo` database).
 
 ```powershell
 dotnet test backend/HudlFilmTagger.slnx
@@ -156,7 +156,7 @@ dotnet test backend/HudlFilmTagger.slnx
 
 | File | Tests | What It Covers |
 |---|---|---|
-| [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) | 6 | Compound index creation (`ix_team_date_playtype`), 3rd-down filtered aggregation, unfiltered aggregation ordering & empty downs, `GetGamesAsync` team filtering & descending date order, `GetGameByIdAsync` / `AppendPlayEventAsync` / `DeletePlayEventAsync` with `customTags` and malformed `ObjectId` guards, and Extended JSON `seed-games.json` ingestion & multi-team/multi-down aggregation |
+| [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) | 7 | Compound index creation (`ix_team_date_playtype`), 3rd-down filtered aggregation, unfiltered aggregation ordering & empty downs, `GetGamesAsync` team filtering & descending date order, `GetGameByIdAsync` / `AppendPlayEventAsync` / `DeletePlayEventAsync` with `customTags` and malformed `ObjectId` guards, Extended JSON `seed-games.json` ingestion & multi-team/multi-down aggregation, and multi-document ACID transaction rollback & atomic commit in `DeleteTeamAsync` |
 | [`backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs) | 7 | `GET /health`, full HTTP CRUD + tendencies lifecycle (`POST /api/games`, `GET`, `DELETE /api/games/{gameId}`, `POST /events` with auto `eventId` & `isExplosive`, `?down=3`/`?down=4`, `DELETE` `204`/`404`, direct Testcontainer DB verification), CORS header for `http://localhost:5173`, `filmUrl` creation/normalization/sharing/PATCH updates/clearing/validation, and `GET`/`POST`/`DELETE /api/teams` creation, deduplication (`409`), game-team merging, and cascade deletion |
 
 ### 2. Frontend Unit, Component & Accessibility Tests — **44 tests** (Vitest + Testing Library + `axe-core`)

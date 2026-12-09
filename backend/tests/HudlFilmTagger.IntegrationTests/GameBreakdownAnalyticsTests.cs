@@ -9,10 +9,13 @@ namespace HudlFilmTagger.IntegrationTests;
 
 public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
 {
-    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7.0").Build();
+    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7.0")
+        .WithReplicaSet()
+        .Build();
     private IMongoCollection<GameBreakdown> _collection = null!;
     private IMongoCollection<Team> _teamsCollection = null!;
     private GameBreakdownRepository _repo = null!;
+    private TeamRepository _teamRepo = null!;
 
     public async Task InitializeAsync()
     {
@@ -22,6 +25,7 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
         _collection = db.GetCollection<GameBreakdown>("games");
         _teamsCollection = db.GetCollection<Team>("teams");
         _repo = new GameBreakdownRepository(_collection);
+        _teamRepo = new TeamRepository(_teamsCollection, _collection);
 
         var indexer = new MongoIndexInitializer(_collection, _teamsCollection);
         await indexer.StartAsync(CancellationToken.None);
@@ -57,23 +61,47 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
 
         await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
         {
-            TimestampMs = 12_400, Quarter = 1, Down = 3, Distance = 7,
-            Formation = "Trips Right", PlayType = "PASS", YardsGained = 18, IsExplosive = true
+            TimestampMs = 12_400,
+            Quarter = 1,
+            Down = 3,
+            Distance = 7,
+            Formation = "Trips Right",
+            PlayType = "PASS",
+            YardsGained = 18,
+            IsExplosive = true
         });
         await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
         {
-            TimestampMs = 48_900, Quarter = 2, Down = 3, Distance = 9,
-            Formation = "Trips Right", PlayType = "PASS", YardsGained = 6, IsExplosive = false
+            TimestampMs = 48_900,
+            Quarter = 2,
+            Down = 3,
+            Distance = 9,
+            Formation = "Trips Right",
+            PlayType = "PASS",
+            YardsGained = 6,
+            IsExplosive = false
         });
         await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
         {
-            TimestampMs = 72_000, Quarter = 2, Down = 3, Distance = 5,
-            Formation = "Trips Right", PlayType = "PASS", YardsGained = 10, IsExplosive = false
+            TimestampMs = 72_000,
+            Quarter = 2,
+            Down = 3,
+            Distance = 5,
+            Formation = "Trips Right",
+            PlayType = "PASS",
+            YardsGained = 10,
+            IsExplosive = false
         });
         await _repo.AppendPlayEventAsync(game.Id!, new PlayEvent
         {
-            TimestampMs = 95_000, Quarter = 2, Down = 1, Distance = 10,
-            Formation = "I-Form", PlayType = "RUN", YardsGained = 4, IsExplosive = false
+            TimestampMs = 95_000,
+            Quarter = 2,
+            Down = 1,
+            Distance = 10,
+            Formation = "I-Form",
+            PlayType = "RUN",
+            YardsGained = 4,
+            IsExplosive = false
         });
 
         var thirdDownTendencies = await _repo.GetFormationTendenciesAsync("LINCOLN-NORTH-STAR-VARSITY", downFilter: 3);
@@ -301,5 +329,69 @@ public sealed class GameBreakdownAnalyticsTests : IAsyncLifetime
                 Assert.NotEmpty(downTendencies);
             }
         }
+    }
+
+    [Fact]
+    public async Task DeleteTeamAsync_RollsBackGameDeletionsOnMidTransactionFailureAndCommitsAtomically()
+    {
+        const string teamId = "TX-ROLLBACK-VARSITY";
+        const string unrelatedTeamId = "TX-KEEP-VARSITY";
+
+        Assert.True(await _teamRepo.CreateTeamAsync(new Team { TeamId = teamId, Name = "Rollback Varsity" }));
+        Assert.True(await _teamRepo.CreateTeamAsync(new Team { TeamId = unrelatedTeamId, Name = "Keep Varsity" }));
+
+        await _repo.CreateGameAsync(new GameBreakdown
+        {
+            TeamId = teamId,
+            Opponent = "Opponent A",
+            GameDate = new DateTime(2026, 10, 10, 19, 0, 0, DateTimeKind.Utc)
+        });
+        await _repo.CreateGameAsync(new GameBreakdown
+        {
+            TeamId = teamId,
+            Opponent = "Opponent B",
+            GameDate = new DateTime(2026, 10, 17, 19, 0, 0, DateTimeKind.Utc)
+        });
+        await _repo.CreateGameAsync(new GameBreakdown
+        {
+            TeamId = unrelatedTeamId,
+            Opponent = "Opponent C",
+            GameDate = new DateTime(2026, 10, 24, 19, 0, 0, DateTimeKind.Utc)
+        });
+
+        // Simulate a failure right after games are deleted inside the transaction (before team deletion)
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _teamRepo.DeleteTeamAsync(
+                teamId,
+                afterGamesDeletedHook: async (session, ct) =>
+                {
+                    // Inside the uncommitted transaction session, the team's games are already deleted...
+                    var inTxRemaining = await _collection.CountDocumentsAsync(session, g => g.TeamId == teamId, cancellationToken: ct);
+                    Assert.Equal(0, inTxRemaining);
+
+                    // ...while outside the transaction, concurrent readers still see the intact games (MVCC isolation)
+                    var outsideTxCount = await _collection.CountDocumentsAsync(g => g.TeamId == teamId, cancellationToken: ct);
+                    Assert.Equal(2, outsideTxCount);
+
+                    throw new InvalidOperationException("Simulated mid-transaction failure");
+                }));
+
+        Assert.Equal("Simulated mid-transaction failure", ex.Message);
+
+        // After abort/rollback, BOTH games and the team record remain completely intact
+        Assert.Equal(2, await _collection.CountDocumentsAsync(g => g.TeamId == teamId));
+        Assert.Equal(1, await _teamsCollection.CountDocumentsAsync(t => t.TeamId == teamId));
+
+        // Now run the normal transactional cascade delete -> commits atomically across both collections
+        var (deleted, deletedGamesCount) = await _teamRepo.DeleteTeamAsync(teamId);
+        Assert.True(deleted);
+        Assert.Equal(2, deletedGamesCount);
+
+        Assert.Equal(0, await _collection.CountDocumentsAsync(g => g.TeamId == teamId));
+        Assert.Equal(0, await _teamsCollection.CountDocumentsAsync(t => t.TeamId == teamId));
+
+        // Unrelated team and its game are untouched
+        Assert.Equal(1, await _collection.CountDocumentsAsync(g => g.TeamId == unrelatedTeamId));
+        Assert.Equal(1, await _teamsCollection.CountDocumentsAsync(t => t.TeamId == unrelatedTeamId));
     }
 }

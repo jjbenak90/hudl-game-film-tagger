@@ -57,8 +57,14 @@ public sealed class TeamRepository(
         }
     }
 
-    public async Task<(bool Deleted, long DeletedGamesCount)> DeleteTeamAsync(
+    public Task<(bool Deleted, long DeletedGamesCount)> DeleteTeamAsync(
         string teamId,
+        CancellationToken ct = default) =>
+        DeleteTeamAsync(teamId, afterGamesDeletedHook: null, ct);
+
+    internal async Task<(bool Deleted, long DeletedGamesCount)> DeleteTeamAsync(
+        string teamId,
+        Func<IClientSessionHandle, CancellationToken, Task>? afterGamesDeletedHook,
         CancellationToken ct = default)
     {
         var trimmed = teamId.Trim();
@@ -71,9 +77,18 @@ public sealed class TeamRepository(
         var teamFilter = Builders<Team>.Filter.Regex(t => t.TeamId, pattern);
         var gameFilter = Builders<GameBreakdown>.Filter.Regex(g => g.TeamId, pattern);
 
-        var teamResult = await teams.DeleteManyAsync(teamFilter, ct);
-        var gamesResult = await games.DeleteManyAsync(gameFilter, ct);
+        using var session = await teams.Database.Client.StartSessionAsync(cancellationToken: ct);
+        return await session.WithTransactionAsync(async (s, token) =>
+        {
+            var gamesResult = await games.DeleteManyAsync(s, gameFilter, cancellationToken: token);
 
-        return (teamResult.DeletedCount > 0 || gamesResult.DeletedCount > 0, gamesResult.DeletedCount);
+            if (afterGamesDeletedHook is not null)
+            {
+                await afterGamesDeletedHook(s, token);
+            }
+
+            var teamResult = await teams.DeleteManyAsync(s, teamFilter, cancellationToken: token);
+            return (teamResult.DeletedCount > 0 || gamesResult.DeletedCount > 0, gamesResult.DeletedCount);
+        }, cancellationToken: ct);
     }
 }

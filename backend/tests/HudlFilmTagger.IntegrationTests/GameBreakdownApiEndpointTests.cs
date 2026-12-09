@@ -13,7 +13,9 @@ public sealed class GameBreakdownApiEndpointTests : IAsyncLifetime
     private const string TestDatabaseName = "film_tagger_api_test";
     private const string TestCollectionName = "games";
 
-    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7.0").Build();
+    private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7.0")
+        .WithReplicaSet()
+        .Build();
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
