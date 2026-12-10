@@ -1,4 +1,5 @@
 using HudlFilmTagger.Api.Domain;
+using HudlFilmTagger.Api.GraphQL;
 using HudlFilmTagger.Api.Infrastructure;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -20,6 +21,13 @@ builder.Services.AddSingleton<IMongoCollection<Team>>(sp =>
 builder.Services.AddSingleton<GameBreakdownRepository>();
 builder.Services.AddSingleton<TeamRepository>();
 builder.Services.AddHostedService<MongoIndexInitializer>();
+
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<Query>()
+    .AddMutationType<Mutation>()
+    .AddTypeExtension<TeamTypeExtensions>()
+    .AddDataLoader<GamesByTeamDataLoader>();
 
 builder.Services.AddCors(options =>
 {
@@ -174,5 +182,7 @@ app.MapGet("/api/teams/{teamId}/tendencies", async (
     var tendencies = await repo.GetFormationTendenciesAsync(teamId, down, ct);
     return Results.Ok(tendencies);
 });
+
+app.MapGraphQL("/graphql");
 
 app.Run();

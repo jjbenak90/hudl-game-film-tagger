@@ -20,6 +20,38 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
             .ToListAsync(ct);
     }
 
+    public async Task<Dictionary<string, IReadOnlyList<GameBreakdown>>> GetGamesByTeamIdsAsync(
+        IReadOnlyCollection<string> teamIds,
+        CancellationToken ct = default)
+    {
+        if (teamIds.Count == 0)
+        {
+            return new Dictionary<string, IReadOnlyList<GameBreakdown>>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var filter = Builders<GameBreakdown>.Filter.In(g => g.TeamId, teamIds);
+        var matchingGames = await games.Find(filter)
+            .SortByDescending(g => g.GameDate)
+            .ToListAsync(ct);
+
+        var grouped = matchingGames
+            .GroupBy(g => g.TeamId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<GameBreakdown>)group.ToList(),
+                StringComparer.OrdinalIgnoreCase);
+
+        var result = new Dictionary<string, IReadOnlyList<GameBreakdown>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var teamId in teamIds)
+        {
+            result[teamId] = grouped.TryGetValue(teamId, out var list)
+                ? list
+                : [];
+        }
+
+        return result;
+    }
+
     public async Task<GameBreakdown?> GetGameByIdAsync(string gameId, CancellationToken ct = default)
     {
         if (!ObjectId.TryParse(gameId, out _))
