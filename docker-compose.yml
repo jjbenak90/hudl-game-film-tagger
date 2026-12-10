@@ -2,29 +2,35 @@ services:
   mongodb:
     image: mongo:7.0
     container_name: hudl-film-mongo
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     ports:
       - "27017:27017"
     environment:
       MONGO_INITDB_DATABASE: film_tagger
     volumes:
       - mongo_film_data:/data/db
-      - ./backend/src/HudlFilmTagger.Api/Data/seed-games.json:/docker-entrypoint-initdb.d/seed-games.json:ro
-      - ./backend/src/HudlFilmTagger.Api/Data/seed-mongo.js:/docker-entrypoint-initdb.d/seed-mongo.js:ro
     healthcheck:
-      test:
-        [
-          "CMD",
-          "mongosh",
-          "--quiet",
-          "--eval",
-          "try { if (rs.status().ok) { quit(db.hello().isWritablePrimary ? 0 : 1); } } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }); } quit(db.hello().isWritablePrimary ? 0 : 1);",
-        ]
+      test: [ "CMD", "mongosh", "--quiet", "--eval", "try { if (rs.status().ok) { quit(db.hello().isWritablePrimary ? 0 : 1); } } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }); } quit(db.hello().isWritablePrimary ? 0 : 1);" ]
       interval: 3s
       timeout: 5s
       retries: 15
       start_period: 5s
     restart: unless-stopped
+
+  mongo-seed:
+    image: mongo:7.0
+    container_name: hudl-film-mongo-seed
+    restart: "no"
+    environment:
+      MONGO_INITDB_DATABASE: film_tagger
+      SEED_GAMES_PATH: /seed/seed-games.json
+    volumes:
+      - ./backend/src/HudlFilmTagger.Api/Data/seed-games.json:/seed/seed-games.json:ro
+      - ./backend/src/HudlFilmTagger.Api/Data/seed-mongo.js:/seed/seed-mongo.js:ro
+    entrypoint: [ "mongosh", "mongodb://mongodb:27017/film_tagger?replicaSet=rs0", "--quiet", "--file", "/seed/seed-mongo.js" ]
+    depends_on:
+      mongodb:
+        condition: service_healthy
 
   api:
     build:
@@ -40,7 +46,7 @@ services:
       MongoDb__DatabaseName: "film_tagger"
       MongoDb__CollectionName: "games"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -48,6 +54,8 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+      mongo-seed:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   web:

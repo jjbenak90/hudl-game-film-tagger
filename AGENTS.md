@@ -51,7 +51,7 @@
 - In `WebApplicationFactory<Program>` tests, override `MongoDb:*` configuration using `builder.UseSetting(...)` (not `ConfigureAppConfiguration`) so top-level `Program.cs` always binds to the ephemeral Testcontainer and never touches `localhost:27017`.
 - Guard MongoDB `ObjectId` parameters with `ObjectId.TryParse` before querying or updating.
 - **Docker & MongoDB Seeding**:
-  - Keep `seed-mongo.js` (`mongosh` + `EJSON.parse`) rather than `.sh` scripts in `/docker-entrypoint-initdb.d/` to avoid Windows CRLF issues, and use Extended JSON (`$oid` / `$date`) in `seed-games.json` so `MongoDB.Driver` deserializes `DateTime` cleanly.
+  - Keep `seed-mongo.js` (`mongosh` + `EJSON.parse`) run via the one-shot `mongo-seed` service after `mongodb` (`rs0`) is healthy rather than `.sh` scripts or `/docker-entrypoint-initdb.d/` (which runs before replica-set initiation and avoids Windows CRLF issues), and use Extended JSON (`$oid` / `$date`) in `seed-games.json` so `MongoDB.Driver` deserializes `DateTime` cleanly.
   - Pass `VITE_*` variables to the `web` container via Docker build `args`, not runtime `environment`.
 
 ## Styling & Accessibility (WCAG 2.2 Level AA Required)

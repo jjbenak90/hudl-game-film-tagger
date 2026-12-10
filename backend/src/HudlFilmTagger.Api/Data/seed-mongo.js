@@ -1,11 +1,16 @@
 const fs = require("fs");
 
 const dbName = process.env.MONGO_INITDB_DATABASE || "film_tagger";
+const seedGamesPath =
+  process.env.SEED_GAMES_PATH ||
+  (fs.existsSync("/seed/seed-games.json")
+    ? "/seed/seed-games.json"
+    : "/docker-entrypoint-initdb.d/seed-games.json");
 const targetDb = db.getSiblingDB(dbName);
 const gamesCollection = targetDb.getCollection("games");
 const teamsCollection = targetDb.getCollection("teams");
 
-const raw = fs.readFileSync("/docker-entrypoint-initdb.d/seed-games.json", "utf8");
+const raw = fs.readFileSync(seedGamesPath, "utf8");
 const docs = EJSON.parse(raw);
 
 if (gamesCollection.countDocuments({}) === 0) {

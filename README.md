@@ -50,11 +50,12 @@ From the repository root:
 docker compose up -d --build
 ```
 
-This starts three containers in dependency order with health checks:
+This starts the stack in dependency order with health checks (plus a one-shot seeder):
 
 | Service | Container | URL / Port | Role |
 |---|---|---|---|
-| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 single-node replica set (`rs0`, `film_tagger.games` & `film_tagger.teams`), auto-seeded on first boot via `seed-mongo.js` + `seed-games.json` |
+| `mongodb` | `hudl-film-mongo` | `localhost:27017` | MongoDB 7 single-node replica set (`rs0`, `film_tagger.games` & `film_tagger.teams`) |
+| `mongo-seed` | `hudl-film-mongo-seed` | _(one-shot)_ | Idempotent `mongosh` seeder (`seed-mongo.js` + `seed-games.json`) that runs after `rs0` elects a primary |
 | `api` | `hudl-film-api` | `http://localhost:8080` | .NET 10 minimal Web API (`/health` pings MongoDB; creates `ix_team_date_playtype` and `ux_teams_teamId` indexes on startup) |
 | `web` | `hudl-film-ui` | `http://localhost:5173` | Nginx serving the production React + Tailwind bundle wired to `http://localhost:8080` |
 
@@ -240,7 +241,7 @@ hudl-game-film-tagger/
 │   │   │   └── MongoIndexInitializer.cs       # Startup IHostedService for MongoDB indexes
 │   │   ├── Data/
 │   │   │   ├── seed-games.json                # Extended JSON ($oid / $date) seed dataset
-│   │   │   └── seed-mongo.js                  # mongosh init script for /docker-entrypoint-initdb.d/
+│   │   │   └── seed-mongo.js                  # Idempotent mongosh seeder for replica-set mongo-seed service
 │   │   ├── appsettings.json                   # Default local MongoDB config
 │   │   └── Dockerfile                         # Multi-stage .NET 10 SDK/ASP.NET build (non-root)
 │   └── tests/HudlFilmTagger.IntegrationTests/

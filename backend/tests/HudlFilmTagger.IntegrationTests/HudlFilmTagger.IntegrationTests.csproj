@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Content Include="..\..\src\HudlFilmTagger.Api\Data\seed-games.json" Link="Data\seed-games.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\HudlFilmTagger.Api\Data\seed-mongo.js" Link="Data\seed-mongo.js" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
