@@ -1,5 +1,7 @@
 # Hudl Game Film Tagger
 
+[![CI](https://github.com/jjbenak90/hudl-game-film-tagger/actions/workflows/ci.yml/badge.svg)](https://github.com/jjbenak90/hudl-game-film-tagger/actions/workflows/ci.yml)
+
 > [!WARNING]
 > **Under Construction:** This application is still under active development. Features, API contracts, and data schemas may change.
 
@@ -20,7 +22,7 @@ Built to directly demonstrate the stack, engineering practices, and sports-film 
 | **MongoDB at Scale & ACID Transactions** | Embedded `PlayEvent` arrays with atomic `$push`/`$pull`, polymorphic `customTags` subdocuments, startup B-tree indexes (`ix_team_date_playtype`, `ux_teams_teamId`), server-side `$match → $unwind → $addFields ($switch) → $group` tendency aggregation, and a **multi-document ACID replica-set transaction** for cascade team deletion. | [`GameBreakdown.cs`](backend/src/HudlFilmTagger.Api/domain/GameBreakdown.cs), [`MongoIndexInitializer.cs`](backend/src/HudlFilmTagger.Api/Infrastructure/MongoIndexInitializer.cs), [`TeamRepository.cs`](backend/src/HudlFilmTagger.Api/Infrastructure/TeamRepository.cs), [`GameBreakdownAnalyticsTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownAnalyticsTests.cs) |
 | **TypeScript & React Frontend** | Strict TypeScript 6 + React 19 UI with `AbortController` async flows, typed REST client, fast keyboard-first play tagging (`R`/`P`/`A` & `Alt+Shift+R/P/A`), dynamic polymorphic tag builder, and mobile-ready responsive reflow (`320px`–`1280px`) with WCAG 2.2 Level AA conformance. | [`App.tsx`](frontend/src/App.tsx), [`FilmTimelineTagger.tsx`](frontend/src/components/FilmTimelineTagger.tsx), [`filmTaggerApi.ts`](frontend/src/api/filmTaggerApi.ts), [`youtube.ts`](frontend/src/utils/youtube.ts) |
 | **Agentic AI Engineering (SDLC)** | Agent-first engineering workflow governed by repository-level guardrails covering architecture rules, atomic Conventional Commits, explicit commit/push gates, and mandatory multi-layer test coverage on every code change. | [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md) |
-| **Cloud-Ready Containers & CI/CD Quality Gate** | Reproducible 3-container Docker Compose stack (non-root multi-stage `.NET 10` & `Node 22 + Nginx` builds, MongoDB `rs0` replica-set auto-init, Extended JSON seeding) verified by **84 automated tests** across Testcontainers, Vitest, `axe-core`, and Playwright Chromium E2E. | [`docker-compose.yml`](docker-compose.yml), [`backend/.../Dockerfile`](backend/src/HudlFilmTagger.Api/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile), [`GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs), [`frontend/e2e/`](frontend/e2e/) |
+| **Cloud-Ready Containers & CI/CD Quality Gate** | GitHub Actions CI pipeline running parallel backend integration tests, frontend lint/build/unit/a11y checks, Playwright Chromium E2E, and a full 3-container Docker Compose smoke test (MongoDB `rs0` + `.NET 10` API + `Nginx` UI) across **84 automated tests**. | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`docker-compose.yml`](docker-compose.yml), [`backend/.../Dockerfile`](backend/src/HudlFilmTagger.Api/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile), [`GameBreakdownApiEndpointTests.cs`](backend/tests/HudlFilmTagger.IntegrationTests/GameBreakdownApiEndpointTests.cs), [`frontend/e2e/`](frontend/e2e/) |
 | **American Football Film & Video Breakdown** | Nebraska HS football scouting dataset (Lincoln North Star, Omaha Westside, Creighton Prep), Hudl-style Down & Distance buckets (`1st & 10`, `Short`, `Medium`, `Long`), explosive (`15+` yds) & negative-yardage plays, overtime (`Q5`), and privacy-enhanced `youtube-nocookie.com` embeds with iOS `playsinline=1` and one-click **Jump to Xs** seeking & video focus. | [`seed-games.json`](backend/src/HudlFilmTagger.Api/Data/seed-games.json), [`seed-mongo.js`](backend/src/HudlFilmTagger.Api/Data/seed-mongo.js), [`FilmTimelineTagger.tsx`](frontend/src/components/FilmTimelineTagger.tsx) |
 
 ---
@@ -221,6 +223,7 @@ npm --prefix frontend run test:e2e -- e2e/mobile-responsiveness.spec.ts
 
 ```text
 hudl-game-film-tagger/
+├── .github/workflows/ci.yml                   # GitHub Actions CI (backend, frontend, E2E, Docker smoke)
 ├── docker-compose.yml                         # MongoDB 7, .NET 10 API, and Nginx web stack
 ├── AGENTS.md & CLAUDE.md                      # Shared coding, testing, git, and WCAG 2.2 AA instructions
 ├── backend/
