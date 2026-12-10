@@ -1,17 +1,38 @@
 using HudlFilmTagger.Api.Domain;
 using HudlFilmTagger.Api.GraphQL;
 using HudlFilmTagger.Api.Infrastructure;
-using MongoDB.Bson;
+using HudlFilmTagger.Api.Infrastructure.Observability;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MongoDB.Driver;
+using MongoDB.Driver.Core.Extensions.DiagnosticSources;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    options.UseUtcTimestamp = true;
+});
 
 var connectionString = builder.Configuration["MongoDb:ConnectionString"] ?? "mongodb://localhost:27017";
 var databaseName = builder.Configuration["MongoDb:DatabaseName"] ?? "film_tagger";
 var collectionName = builder.Configuration["MongoDb:CollectionName"] ?? "games";
 var teamsCollectionName = builder.Configuration["MongoDb:TeamsCollectionName"] ?? "teams";
+var serviceName = builder.Configuration["OTEL_SERVICE_NAME"] ?? FilmTaggerTelemetry.ServiceName;
+var otlpEndpoint = builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]
+    ?? builder.Configuration["Observability:OtlpEndpoint"];
 
-builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(connectionString));
+builder.Services.AddSingleton<IMongoClient>(_ =>
+{
+    var settings = MongoClientSettings.FromConnectionString(connectionString);
+    settings.ClusterConfigurator = cb => cb.Subscribe(new DiagnosticsActivityEventSubscriber());
+    return new MongoClient(settings);
+});
 builder.Services.AddSingleton<IMongoDatabase>(sp =>
     sp.GetRequiredService<IMongoClient>().GetDatabase(databaseName));
 builder.Services.AddSingleton<IMongoCollection<GameBreakdown>>(sp =>
@@ -23,7 +44,50 @@ builder.Services.AddSingleton<TeamRepository>();
 builder.Services.AddHostedService<MongoIndexInitializer>();
 
 builder.Services
+    .AddHealthChecks()
+    .AddCheck<MongoReadinessHealthCheck>("mongodb", tags: ["ready"]);
+
+builder.Services
+    .AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService(
+        serviceName: serviceName,
+        serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString() ?? "1.0.0"))
+    .WithTracing(tracing =>
+    {
+        tracing
+            .AddSource(FilmTaggerTelemetry.ActivitySourceName)
+            .AddSource(FilmTaggerTelemetry.MongoDiagnosticsSourceName)
+            .AddAspNetCoreInstrumentation(options =>
+            {
+                options.RecordException = true;
+                options.Filter = httpContext =>
+                    !httpContext.Request.Path.StartsWithSegments("/health/live", StringComparison.OrdinalIgnoreCase);
+            })
+            .AddHttpClientInstrumentation()
+            .AddHotChocolateInstrumentation();
+
+        if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+        {
+            tracing.AddOtlpExporter();
+        }
+    })
+    .WithMetrics(metrics =>
+    {
+        metrics
+            .AddMeter(FilmTaggerTelemetry.MeterName)
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddRuntimeInstrumentation();
+
+        if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+        {
+            metrics.AddOtlpExporter();
+        }
+    });
+
+builder.Services
     .AddGraphQLServer()
+    .AddInstrumentation()
     .AddQueryType<Query>()
     .AddMutationType<Mutation>()
     .AddTypeExtension<TeamTypeExtensions>()
@@ -36,29 +100,32 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173", "http://127.0.0.1:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .WithExposedHeaders(CorrelationIdMiddleware.HeaderName);
     });
 });
 
 var app = builder.Build();
 
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseCors();
 
-app.MapGet("/health", async (IMongoDatabase db, CancellationToken ct) =>
+app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
-    try
-    {
-        using var pingCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        pingCts.CancelAfter(TimeSpan.FromSeconds(3));
-        await db.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1), cancellationToken: pingCts.Token);
-        return Results.Ok(new { status = "healthy" });
-    }
-    catch (Exception ex)
-    {
-        return Results.Json(
-            new { status = "unhealthy", error = ex.Message },
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
+    Predicate = _ => false,
+    ResponseWriter = (ctx, report) => HealthCheckResponseWriter.WriteResponseAsync(ctx, report, "live")
+});
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = (ctx, report) => HealthCheckResponseWriter.WriteResponseAsync(ctx, report, "ready")
+});
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = (ctx, report) => HealthCheckResponseWriter.WriteResponseAsync(ctx, report, "ready")
 });
 
 app.MapGet("/api/games", async (string? teamId, GameBreakdownRepository repo, CancellationToken ct) =>
@@ -120,6 +187,11 @@ app.MapPost("/api/games/{gameId}/events", async (
     playEvent.IsExplosive = playEvent.IsExplosive || playEvent.YardsGained >= 15;
 
     var updated = await repo.AppendPlayEventAsync(gameId, playEvent, ct);
+    if (updated)
+    {
+        FilmTaggerTelemetry.RecordPlayTagged(playEvent.PlayType, playEvent.IsExplosive, "rest");
+    }
+
     return updated ? Results.Created($"/api/games/{gameId}/events/{playEvent.EventId}", playEvent) : Results.NotFound();
 });
 
@@ -130,6 +202,11 @@ app.MapDelete("/api/games/{gameId}/events/{eventId}", async (
     CancellationToken ct) =>
 {
     var deleted = await repo.DeletePlayEventAsync(gameId, eventId, ct);
+    if (deleted)
+    {
+        FilmTaggerTelemetry.RecordPlayDeleted("rest");
+    }
+
     return deleted ? Results.NoContent() : Results.NotFound();
 });
 
@@ -169,7 +246,12 @@ app.MapDelete("/api/teams/{teamId}", async (
     TeamRepository repo,
     CancellationToken ct) =>
 {
-    var (deleted, _) = await repo.DeleteTeamAsync(teamId, ct);
+    var (deleted, deletedGamesCount) = await repo.DeleteTeamAsync(teamId, ct);
+    if (deleted)
+    {
+        FilmTaggerTelemetry.RecordTeamDeleted(deletedGamesCount, "rest");
+    }
+
     return deleted ? Results.NoContent() : Results.NotFound();
 });
 

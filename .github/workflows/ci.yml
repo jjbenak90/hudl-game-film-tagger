@@ -132,10 +132,12 @@ jobs:
       - name: Build and start full Docker stack (MongoDB rs0 + .NET API + Nginx UI)
         run: docker compose up -d --build --wait
 
-      - name: Smoke-test API health, seeded MongoDB data, and Nginx frontend
+      - name: Smoke-test cloud probes, correlation ID, seeded MongoDB data, and Nginx frontend
         run: |
           set -euo pipefail
-          curl -fsS --retry 5 --retry-delay 1 --retry-connrefused http://localhost:8080/health | grep -q '"healthy"'
+          curl -fsS --retry 5 --retry-delay 1 --retry-connrefused http://localhost:8080/health/live | grep -q '"probe":"live"'
+          curl -fsS --retry 5 --retry-delay 1 --retry-connrefused http://localhost:8080/health/ready | grep -q '"isWritablePrimary":true'
+          curl -fsS -D - -o /dev/null -H 'X-Correlation-Id: ci-smoke-001' http://localhost:8080/health/live | tr -d '\r' | grep -qi '^x-correlation-id: ci-smoke-001$'
           curl -fsS http://localhost:8080/api/games | grep -q 'LINCOLN-NORTH-STAR-VARSITY'
           curl -fsS http://localhost:8080/api/teams | grep -q 'OMAHA-WESTSIDE-VARSITY'
           curl -fsS --retry 5 --retry-delay 1 --retry-connrefused http://localhost:5173 | grep -qi 'Hudl Game Film Tagger'

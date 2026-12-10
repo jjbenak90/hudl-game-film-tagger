@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using HudlFilmTagger.Api.Domain;
+using HudlFilmTagger.Api.Infrastructure.Observability;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -29,10 +31,16 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
             return new Dictionary<string, IReadOnlyList<GameBreakdown>>(StringComparer.OrdinalIgnoreCase);
         }
 
+        using var activity = FilmTaggerTelemetry.ActivitySource.StartActivity("mongodb.batch_games_by_teams");
+        activity?.SetTag("batch.size", teamIds.Count);
+        FilmTaggerTelemetry.RecordDataLoaderBatchSize(teamIds.Count);
+
         var filter = Builders<GameBreakdown>.Filter.In(g => g.TeamId, teamIds);
         var matchingGames = await games.Find(filter)
             .SortByDescending(g => g.GameDate)
             .ToListAsync(ct);
+
+        activity?.SetTag("games.count", matchingGames.Count);
 
         var grouped = matchingGames
             .GroupBy(g => g.TeamId, StringComparer.OrdinalIgnoreCase)
@@ -120,6 +128,14 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
         int? downFilter = null,
         CancellationToken ct = default)
     {
+        using var activity = FilmTaggerTelemetry.ActivitySource.StartActivity("mongodb.aggregate_formation_tendencies");
+        activity?.SetTag("team.id", teamId);
+        if (downFilter.HasValue)
+        {
+            activity?.SetTag("down.filter", downFilter.Value);
+        }
+
+        var startedAt = Stopwatch.GetTimestamp();
         var matchConditions = new BsonDocument { { "teamId", teamId } };
         var unwindMatch = new BsonDocument();
         if (downFilter.HasValue)
@@ -214,6 +230,10 @@ public sealed class GameBreakdownRepository(IMongoCollection<GameBreakdown> game
                 { "DistanceBucket", 1 }
             })
             .ToListAsync(ct);
+
+        var elapsedMs = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+        FilmTaggerTelemetry.RecordTendenciesQueryDuration(elapsedMs, downFilter.HasValue);
+        activity?.SetTag("tendencies.count", results.Count);
 
         return results.Select(doc =>
         {

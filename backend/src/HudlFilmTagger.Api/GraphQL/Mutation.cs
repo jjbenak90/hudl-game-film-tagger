@@ -1,5 +1,6 @@
 using HudlFilmTagger.Api.Domain;
 using HudlFilmTagger.Api.Infrastructure;
+using HudlFilmTagger.Api.Infrastructure.Observability;
 
 namespace HudlFilmTagger.Api.GraphQL;
 
@@ -39,6 +40,10 @@ public sealed class Mutation
         CancellationToken ct)
     {
         var (deleted, deletedGamesCount) = await teamRepo.DeleteTeamAsync(teamId, ct);
+        if (deleted)
+        {
+            FilmTaggerTelemetry.RecordTeamDeleted(deletedGamesCount, "graphql");
+        }
         return new DeleteTeamPayload(deleted, deletedGamesCount);
     }
 
@@ -143,6 +148,7 @@ public sealed class Mutation
             throw CreateError($"Game '{gameId}' was not found.", "NOT_FOUND");
         }
 
+        FilmTaggerTelemetry.RecordPlayTagged(playEvent.PlayType, playEvent.IsExplosive, "graphql");
         var tendencies = await gameRepo.GetFormationTendenciesAsync(game.TeamId, downFilter, ct);
         return new TagPlayPayload(playEvent, tendencies);
     }
@@ -161,6 +167,10 @@ public sealed class Mutation
         }
 
         var deleted = await gameRepo.DeletePlayEventAsync(gameId, eventId, ct);
+        if (deleted)
+        {
+            FilmTaggerTelemetry.RecordPlayDeleted("graphql");
+        }
         var tendencies = await gameRepo.GetFormationTendenciesAsync(game.TeamId, downFilter, ct);
         return new DeletePlayPayload(deleted, tendencies);
     }

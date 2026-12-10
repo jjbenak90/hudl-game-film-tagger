@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using HudlFilmTagger.Api.Domain;
+using HudlFilmTagger.Api.Infrastructure.Observability;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -77,8 +78,11 @@ public sealed class TeamRepository(
         var teamFilter = Builders<Team>.Filter.Regex(t => t.TeamId, pattern);
         var gameFilter = Builders<GameBreakdown>.Filter.Regex(g => g.TeamId, pattern);
 
+        using var activity = FilmTaggerTelemetry.ActivitySource.StartActivity("mongodb.delete_team_transaction");
+        activity?.SetTag("team.id", trimmed);
+
         using var session = await teams.Database.Client.StartSessionAsync(cancellationToken: ct);
-        return await session.WithTransactionAsync(async (s, token) =>
+        var outcome = await session.WithTransactionAsync(async (s, token) =>
         {
             var gamesResult = await games.DeleteManyAsync(s, gameFilter, cancellationToken: token);
 
@@ -90,5 +94,9 @@ public sealed class TeamRepository(
             var teamResult = await teams.DeleteManyAsync(s, teamFilter, cancellationToken: token);
             return (teamResult.DeletedCount > 0 || gamesResult.DeletedCount > 0, gamesResult.DeletedCount);
         }, cancellationToken: ct);
+
+        activity?.SetTag("team.deleted", outcome.Item1);
+        activity?.SetTag("deleted.games.count", outcome.Item2);
+        return outcome;
     }
 }

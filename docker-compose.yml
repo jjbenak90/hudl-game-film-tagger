@@ -42,11 +42,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
+      OTEL_SERVICE_NAME: "HudlFilmTagger.Api"
       MongoDb__ConnectionString: "mongodb://mongodb:27017/?replicaSet=rs0"
       MongoDb__DatabaseName: "film_tagger"
       MongoDb__CollectionName: "games"
     healthcheck:
-      test: [ "CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1" ]
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:8080/health/ready || exit 1" ]
       interval: 5s
       timeout: 5s
       retries: 10
